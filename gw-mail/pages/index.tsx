@@ -1,6 +1,6 @@
-import Boot from "./boot";
+import Boot from "../app/boot";
 
-export default function Page() {
+export default function Home() {
   return (
     <div className="app">
       <header className="top">
@@ -21,7 +21,6 @@ export default function Page() {
           </label>
         </div>
       </header>
-
       <div className="workspace">
         <section className="list-pane" aria-label="메일 목록">
           <div className="filters" role="radiogroup" aria-label="보기">
@@ -43,6 +42,7 @@ export default function Page() {
         <main id="reader" className="reader" aria-label="메일 내용" />
       </div>
       <Boot />
+      <link rel="stylesheet" href="/css/styles.css" />
     </div>
   );
 }
