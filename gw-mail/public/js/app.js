@@ -1,5 +1,7 @@
-(function () {
+window.GwMailBoot = function () {
   "use strict";
+  if (window.__gwMailStarted) return;
+  window.__gwMailStarted = true;
 
   var STORAGE_KEY = "gw-mail.inbox.v1";
   var BODY_LIMIT = 400000;
@@ -11,11 +13,14 @@
   var statusEl = document.querySelector("#status");
   var filterButtons = Array.prototype.slice.call(document.querySelectorAll("[data-filter]"));
 
-  var mails = load();
+  var mails = [];
+  var storageMode = "browser";
+  var ready = false;
+  var queuedFiles = [];
   var filter = "all";
   var selectedId = null;
   var pendingDeleteId = null;
-  var statusText = "";
+  var statusText = "불러오는 중입니다.";
   var focusReader = false;
 
   var dateFormat = new Intl.DateTimeFormat("ko-KR", {
@@ -58,7 +63,7 @@
   });
 
   window.addEventListener("storage", function (event) {
-    if (event.key !== STORAGE_KEY) return;
+    if (storageMode !== "browser" || event.key !== STORAGE_KEY) return;
     mails = load();
     if (selectedId && !mails.some(function (mail) { return mail.id === selectedId; })) {
       selectedId = null;
@@ -96,11 +101,11 @@
     var mail = findMail(selectedId);
     if (!mail && action !== "confirm-delete") return;
     if (action === "toggle-handled" && mail) {
-      updateMail(mail.id, { handled: !mail.handled });
+      void updateMail(mail.id, { handled: !mail.handled });
       return;
     }
     if (action === "toggle-replied" && mail) {
-      updateMail(mail.id, { replied: !mail.replied });
+      void updateMail(mail.id, { replied: !mail.replied });
       return;
     }
     if (action === "ask-delete" && mail) {
@@ -113,10 +118,67 @@
       render();
       return;
     }
-    if (action === "confirm-delete") removeMail(selectedId);
+    if (action === "confirm-delete") void removeMail(selectedId);
   });
 
-  render();
+  void boot();
+
+  async function boot() {
+    render();
+    var detected = await detectStorage();
+    storageMode = detected.mode;
+    if (detected.mode === "server") {
+      mails = (detected.mails || []).map(fromServer);
+    } else if (detected.mode === "browser") {
+      mails = load();
+    } else {
+      mails = [];
+      statusText = "로그인이 필요합니다. 메일은 로그인한 계정에만 저장됩니다.";
+    }
+    applyStorageCopy();
+    if (detected.mode !== "locked") statusText = "";
+    ready = true;
+    document.documentElement.dataset.gwReady = storageMode;
+    render();
+    if (queuedFiles.length) {
+      var queued = queuedFiles;
+      queuedFiles = [];
+      await ingest(queued);
+    }
+  }
+
+  async function detectStorage() {
+    try {
+      var res = await fetch("/api/mails", { cache: "no-store", headers: { accept: "application/json" } });
+      if (res.status === 401) return { mode: "locked", mails: [] };
+      if (!res.ok) return { mode: "browser", mails: [] };
+      var data = await res.json();
+      if (data && data.storage === "server" && Array.isArray(data.mails)) {
+        return { mode: "server", mails: data.mails };
+      }
+      return { mode: "browser", mails: [] };
+    } catch (err) {
+      return { mode: "browser", mails: [] };
+    }
+  }
+
+  function applyStorageCopy() {
+    var label = document.querySelector("#storage-label");
+    var lede = document.querySelector("#storage-lede");
+    if (!label || !lede) return;
+    if (storageMode === "server") {
+      label.textContent = "계정 보관";
+      lede.textContent = "그룹웨어에서 받은 .eml을 올려 두고, 처리와 회신 여부를 직접 표시합니다. 메일과 표시는 로그인한 계정에만 저장되고, 다른 사람은 볼 수 없습니다.";
+      return;
+    }
+    if (storageMode === "locked") {
+      label.textContent = "로그인 필요";
+      lede.textContent = "메일은 로그인한 계정에만 저장됩니다. 이 브라우저에는 남기지 않습니다.";
+      return;
+    }
+    label.textContent = "이 브라우저에만";
+    lede.textContent = "그룹웨어에서 받은 .eml을 올려 두고, 처리와 회신 여부를 직접 표시합니다. 메일과 표시는 이 브라우저에만 남습니다.";
+  }
 
   function hasFiles(event) {
     return !!(event.dataTransfer && Array.prototype.indexOf.call(event.dataTransfer.types, "Files") !== -1);
@@ -132,6 +194,15 @@
   async function ingest(fileList) {
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) return;
+    if (!ready) {
+      queuedFiles = queuedFiles.concat(files);
+      return;
+    }
+    if (storageMode === "locked") {
+      statusText = "로그인이 필요합니다. 메일은 로그인한 계정에만 저장됩니다.";
+      render();
+      return;
+    }
     if (!window.GwEml || typeof window.GwEml.parseEml !== "function") {
       statusText = "메일 해석기를 불러오지 못했습니다.";
       render();
@@ -139,6 +210,7 @@
     }
 
     var added = [];
+    var created = [];
     var dupes = 0;
     var failedNames = [];
     var rejected = [];
@@ -168,7 +240,28 @@
       }
     }
 
-    if (added.length) {
+    if (added.length && storageMode === "server") {
+      var saved = await apiSend("/api/mails", {
+        method: "POST",
+        body: JSON.stringify({ mails: added.map(toPayload) }),
+      });
+      if (!saved.ok || !saved.data || saved.data.storage !== "server") {
+        statusText = saved.status === 413 ? "메일이 너무 커서 저장하지 못했습니다." : "서버에 저장하지 못했습니다.";
+        render();
+        return;
+      }
+      dupes += Number(saved.data.duplicates) || 0;
+      var listed = await apiSend("/api/mails");
+      if (listed.ok && listed.data && Array.isArray(listed.data.mails)) {
+        mails = listed.data.mails.map(fromServer);
+      }
+      created = Array.isArray(saved.data.added) ? saved.data.added.map(fromServer) : [];
+      if (created.length) {
+        selectedId = created.slice().sort(function (a, b) { return sortTime(b) - sortTime(a); })[0].id;
+        pendingDeleteId = null;
+        focusReader = true;
+      }
+    } else if (added.length) {
       mails = mails.concat(added);
       var newest = added.slice().sort(function (a, b) { return sortTime(b) - sortTime(a); })[0];
       selectedId = newest.id;
@@ -186,12 +279,39 @@
     }
 
     var bits = [];
-    if (added.length) bits.push(added.length + "통을 가져왔습니다.");
+    var brought = storageMode === "server" ? created.length : added.length;
+    if (brought) bits.push(brought + "통을 가져왔습니다.");
     if (dupes) bits.push(dupes + "통은 이미 있습니다.");
     if (failedNames.length) bits.push("읽지 못함: " + failedNames.join(", ") + ".");
     if (rejected.length) bits.push("건너뜀: " + rejected.join(", ") + ". eml 파일만 올릴 수 있습니다.");
     statusText = bits.join(" ") || "가져올 메일이 없습니다.";
     render();
+  }
+
+  function toPayload(mail) {
+    return {
+      filename: mail.filename,
+      subject: mail.subject,
+      fromName: mail.fromName,
+      fromEmail: mail.fromEmail,
+      date: mail.date,
+      dateRaw: mail.dateRaw,
+      body: mail.body,
+    };
+  }
+
+  async function apiSend(url, options) {
+    var res = await fetch(url, Object.assign({
+      cache: "no-store",
+      headers: { accept: "application/json", "content-type": "application/json" },
+    }, options || {}));
+    var data = null;
+    try {
+      data = await res.json();
+    } catch (err) {
+      data = null;
+    }
+    return { ok: res.ok, status: res.status, data: data };
   }
 
   function isEml(file) {
@@ -239,14 +359,18 @@
       replied: false,
       addedAt: Date.now(),
     };
-    mail.fingerprint = [
-      mail.subject,
-      mail.fromName,
-      mail.fromEmail,
-      mail.date || mail.dateRaw,
-      mail.body,
-    ].join("\u0001");
+    mail.fingerprint = fingerprintOf(mail);
     return mail;
+  }
+
+  function fingerprintOf(mail) {
+    return [mail.subject, mail.fromName, mail.fromEmail, mail.date || mail.dateRaw, mail.body].join("\u0001");
+  }
+
+  function fromServer(mail) {
+    var stored = normalizeStored(mail);
+    stored.fingerprint = fingerprintOf(stored);
+    return stored;
   }
 
   function makeId() {
@@ -254,11 +378,24 @@
     return "mail-" + Date.now() + "-" + Math.random().toString(16).slice(2);
   }
 
-  function updateMail(id, patch) {
+  async function updateMail(id, patch) {
     var mail = findMail(id);
     if (!mail) return;
     var previous = Object.assign({}, mail);
     Object.assign(mail, patch);
+    if (storageMode === "server") {
+      render();
+      var saved = await apiSend("/api/mails/" + encodeURIComponent(id), {
+        method: "PATCH",
+        body: JSON.stringify({ handled: !!mail.handled, replied: !!mail.replied }),
+      });
+      if (!saved.ok) {
+        Object.assign(mail, previous);
+        statusText = "서버에 표시를 저장하지 못했습니다.";
+      }
+      render();
+      return;
+    }
     if (!persist()) {
       Object.assign(mail, previous);
       statusText = "저장 공간이 부족해 표시를 바꾸지 못했습니다.";
@@ -266,14 +403,22 @@
     render();
   }
 
-  function removeMail(id) {
+  async function removeMail(id) {
     var index = -1;
     for (var i = 0; i < mails.length; i++) {
       if (mails[i].id === id) index = i;
     }
     if (index < 0) return;
     var removed = mails.splice(index, 1)[0];
-    if (!persist()) {
+    if (storageMode === "server") {
+      var saved = await apiSend("/api/mails/" + encodeURIComponent(id), { method: "DELETE" });
+      if (!saved.ok) {
+        mails.splice(index, 0, removed);
+        statusText = "서버에서 삭제하지 못했습니다.";
+        render();
+        return;
+      }
+    } else if (!persist()) {
       mails.splice(index, 0, removed);
       statusText = "저장 공간이 부족해 삭제하지 못했습니다.";
       render();
@@ -281,7 +426,9 @@
     }
     if (selectedId === id) selectedId = null;
     pendingDeleteId = null;
-    statusText = "메일을 목록에서 삭제했습니다. 이 브라우저 보관만 지웠습니다.";
+    statusText = storageMode === "server"
+      ? "메일을 목록에서 삭제했습니다. 이 계정의 보관만 지웠습니다."
+      : "메일을 목록에서 삭제했습니다. 이 브라우저 보관만 지웠습니다.";
     render();
   }
 
@@ -321,6 +468,7 @@
   }
 
   function persist() {
+    if (storageMode !== "browser") return true;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mails: mails }));
       return true;
@@ -381,7 +529,7 @@
 
   function renderStatus() {
     statusEl.textContent = statusText;
-    statusEl.classList.toggle("is-warn", /읽지 못|건너|부족/.test(statusText));
+    statusEl.classList.toggle("is-warn", /읽지 못|건너|부족|서버|로그인/.test(statusText));
   }
 
   function renderList() {
@@ -402,6 +550,7 @@
   }
 
   function emptyCopy() {
+    if (storageMode === "locked") return "로그인한 뒤에 메일을 올릴 수 있습니다.";
     if (!mails.length) return "아직 올린 메일이 없습니다. 위의 영역에 .eml 파일을 놓아 주세요.";
     if (filter === "pending") return "미처리 메일이 없습니다.";
     if (filter === "handled") return "처리한 메일이 없습니다.";
@@ -457,10 +606,12 @@
     if (!mail) {
       var empty = document.createElement("div");
       empty.className = "reader-empty";
-      var title = mails.length ? "메일을 열어 보세요" : "아직 메일이 없습니다";
-      var copy = mails.length
-        ? "목록에서 메일을 고르면 본문이 여기에 나옵니다. 처리함과 회신함은 메일마다 직접 켜고 끕니다."
-        : "eml 파일을 올리면 이 자리에서 내용을 읽고, 처리와 회신을 표시할 수 있습니다.";
+      var title = storageMode === "locked" ? "로그인이 필요합니다" : (mails.length ? "메일을 열어 보세요" : "아직 메일이 없습니다");
+      var copy = storageMode === "locked"
+        ? "이 화면의 메일은 로그인한 계정에만 저장됩니다."
+        : (mails.length
+          ? "목록에서 메일을 고르면 본문이 여기에 나옵니다. 처리함과 회신함은 메일마다 직접 켜고 끕니다."
+          : "eml 파일을 올리면 이 자리에서 내용을 읽고, 처리와 회신을 표시할 수 있습니다.");
       empty.appendChild(el("h2", "", title));
       empty.appendChild(el("p", "", copy));
       readerEl.appendChild(empty);
@@ -495,7 +646,10 @@
     if (pendingDeleteId === mail.id) {
       var confirm = document.createElement("div");
       confirm.className = "confirm";
-      confirm.appendChild(el("p", "", "이 메일을 목록에서 삭제할까요? 올린 파일은 지워지지 않습니다."));
+      var confirmCopy = storageMode === "server"
+        ? "이 메일을 목록에서 삭제할까요? 이 계정의 보관만 지워지고, 올린 파일은 그대로입니다."
+        : "이 메일을 목록에서 삭제할까요? 이 브라우저 보관만 지워지고, 올린 파일은 그대로입니다.";
+      confirm.appendChild(el("p", "", confirmCopy));
       var row = document.createElement("div");
       row.className = "confirm-actions";
       var cancel = document.createElement("button");
@@ -562,4 +716,4 @@
     if (value) node.textContent = value;
     return node;
   }
-})();
+};
