@@ -1,5 +1,14 @@
-import { json, viewer } from "./gate";
-import { insertMails, listMails, parseBatch, removeMail, setFlags } from "./mails";
+import { json, viewer } from "./gate.js";
+import { insertMails, listMails, parseBatch, removeMail, setFlags } from "./mails.js";
+
+export function safeDetail(error: unknown): string {
+  const raw = error instanceof Error ? error.message : "unknown";
+  return raw
+    .replace(/postgres(?:ql)?:\/\/\S+/gi, "postgres://redacted")
+    .replace(/\b(password|pwd)=([^\s&]+)/gi, "$1=redacted")
+    .replace(/DATABASE_URL=\S+/gi, "DATABASE_URL=redacted")
+    .slice(0, 200);
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -47,8 +56,8 @@ export async function handleMail(request: Request, path: string[] | undefined): 
         return json({ storage: "server", id });
       }
     }
-  } catch {
-    return json({ error: "unavailable" }, 500);
+  } catch (error) {
+    return json({ error: "unavailable", detail: safeDetail(error) }, 500);
   }
   return json({ error: "missing" }, 404);
 }

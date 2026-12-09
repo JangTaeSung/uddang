@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { GET as listMailsRoute, POST as saveMailsRoute } from "../api/mails";
-import { DELETE as deleteMailRoute } from "../api/mails/[id]";
-import { handleMail } from "../src/lib/mail-http";
-import { insertMails, listMails, removeMail, setFlags } from "../src/lib/mails";
+import { GET as listMailsRoute, POST as saveMailsRoute } from "../api/mails.js";
+import { DELETE as deleteMailRoute } from "../api/mails/[id].js";
+import { handleMail } from "../src/lib/mail-http.js";
+import { insertMails, listMails, removeMail, setFlags } from "../src/lib/mails.js";
 
 async function main() {
 const sample = {

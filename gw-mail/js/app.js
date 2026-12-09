@@ -186,7 +186,11 @@ window.GwMailBoot = function () {
     try {
       var res = await fetch("/api/mails", { cache: "no-store", headers: { accept: "application/json" } });
       if (res.status === 401) return { mode: "locked", mails: [], reason: "로그인이 필요합니다. 메일은 로그인한 계정의 데이터베이스에만 저장됩니다." };
-      if (!res.ok) return { mode: "error", mails: [], reason: "데이터베이스에서 메일을 불러오지 못했습니다." };
+      if (!res.ok) {
+        var failed = null;
+        try { failed = await res.json(); } catch (err) { failed = null; }
+        return { mode: "error", mails: [], reason: withDetail("데이터베이스에서 메일을 불러오지 못했습니다.", failed) };
+      }
       var data = await res.json();
       if (data && data.storage === "server" && Array.isArray(data.mails)) {
         return { mode: "server", mails: data.mails, reason: "" };
@@ -292,7 +296,7 @@ window.GwMailBoot = function () {
         body: JSON.stringify({ mails: added.map(toPayload) }),
       });
       if (!saved.ok || !saved.data || saved.data.storage !== "server") {
-        statusText = "데이터베이스에 저장하지 못했습니다.";
+        statusText = withDetail("데이터베이스에 저장하지 못했습니다.", saved.data);
         setProgress(0, 0);
         render();
         return;
@@ -347,6 +351,12 @@ window.GwMailBoot = function () {
       dateRaw: mail.dateRaw,
       body: mail.body,
     };
+  }
+
+  function withDetail(fallback, data) {
+    var detail = data && typeof data.detail === "string" ? data.detail.trim() : "";
+    if (!detail) return fallback;
+    return fallback + " (" + detail + ")";
   }
 
   async function apiSend(url, options) {
@@ -432,7 +442,7 @@ window.GwMailBoot = function () {
     });
     if (!saved.ok) {
       Object.assign(mail, previous);
-      statusText = "데이터베이스에 표시를 저장하지 못했습니다.";
+      statusText = withDetail("데이터베이스에 표시를 저장하지 못했습니다.", saved.data);
     }
     render();
   }
@@ -447,7 +457,7 @@ window.GwMailBoot = function () {
     var saved = await apiSend("/api/mails/" + encodeURIComponent(id), { method: "DELETE" });
     if (!saved.ok) {
       mails.splice(index, 0, removed);
-      statusText = "데이터베이스에서 삭제하지 못했습니다.";
+      statusText = withDetail("데이터베이스에서 삭제하지 못했습니다.", saved.data);
       render();
       return;
     }

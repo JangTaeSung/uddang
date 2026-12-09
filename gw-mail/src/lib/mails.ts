@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { sql } from "./db";
-import type { PublicMail } from "./types";
+import { sql } from "./db.js";
+import type { PublicMail } from "./types.js";
 
 const BATCH_LIMIT = 20;
 

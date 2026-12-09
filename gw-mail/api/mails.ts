@@ -1,24 +1,26 @@
-import { requireIdentity } from "../cursor/identity";
-import { sql } from "../src/lib/db";
-import { insertMails, listMails, parseBatch } from "../src/lib/mails";
-import { handleMail } from "../src/lib/mail-http";
+import { requireIdentity } from "../cursor/identity.js";
+import "../src/lib/db.js";
+import { handleMail, safeDetail } from "../src/lib/mail-http.js";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  return answer(request, []);
+  return run(request, []);
 }
 
 export async function POST(request: Request) {
-  return answer(request, []);
+  return run(request, []);
 }
 
-async function answer(request: Request, path: string[]) {
-  const identity = await requireIdentity(request);
-  if (identity instanceof Response) return identity;
-  void sql;
-  void listMails;
-  void insertMails;
-  void parseBatch;
-  return handleMail(request, path);
+async function run(request: Request, path: string[]) {
+  try {
+    const identity = await requireIdentity(request);
+    if (identity instanceof Response) return identity;
+    return await handleMail(request, path);
+  } catch (error) {
+    return Response.json(
+      { error: "unavailable", detail: safeDetail(error) },
+      { status: 500, headers: { "cache-control": "private, no-store" } },
+    );
+  }
 }

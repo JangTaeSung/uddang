@@ -1,24 +1,27 @@
-import { requireIdentity } from "../../cursor/identity";
-import { sql } from "../../src/lib/db";
-import { removeMail, setFlags } from "../../src/lib/mails";
-import { handleMail } from "../../src/lib/mail-http";
+import { requireIdentity } from "../../cursor/identity.js";
+import "../../src/lib/db.js";
+import { handleMail, safeDetail } from "../../src/lib/mail-http.js";
 
 export const runtime = "nodejs";
 
 export async function PATCH(request: Request) {
-  return answer(request);
+  return run(request);
 }
 
 export async function DELETE(request: Request) {
-  return answer(request);
+  return run(request);
 }
 
-async function answer(request: Request) {
-  const identity = await requireIdentity(request);
-  if (identity instanceof Response) return identity;
-  void sql;
-  void removeMail;
-  void setFlags;
-  const id = decodeURIComponent(new URL(request.url).pathname.split("/").filter(Boolean).at(-1) ?? "");
-  return handleMail(request, [id]);
+async function run(request: Request) {
+  try {
+    const identity = await requireIdentity(request);
+    if (identity instanceof Response) return identity;
+    const id = decodeURIComponent(new URL(request.url).pathname.split("/").filter(Boolean).at(-1) ?? "");
+    return await handleMail(request, [id]);
+  } catch (error) {
+    return Response.json(
+      { error: "unavailable", detail: safeDetail(error) },
+      { status: 500, headers: { "cache-control": "private, no-store" } },
+    );
+  }
 }
