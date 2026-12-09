@@ -1,5 +1,5 @@
-import { json, viewer } from "../../../src/lib/gate";
-import { insertMails, listMails, parseBatch } from "../../../src/lib/mails";
+import { json, viewer } from "../../src/lib/gate";
+import { insertMails, listMails, parseBatch } from "../../src/lib/mails";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

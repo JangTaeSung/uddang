@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { GET, POST } from "../app/api/mails/route";
+import { GET, POST } from "../app/mails/route";
 import { insertMails, listMails, removeMail, setFlags } from "../src/lib/mails";
 
 async function main() {
