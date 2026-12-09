@@ -13,7 +13,7 @@ function exact(page) {
   };
 }
 
-const needed = ["/mails", "/api/mails"];
+const needed = ["/", "/mails", "/api/mails"];
 manifest.staticRoutes = (manifest.staticRoutes ?? []).filter((route) => !needed.includes(route.page));
 const present = new Set((manifest.dynamicRoutes ?? []).map((route) => route.page));
 for (const page of needed) {

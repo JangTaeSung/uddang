@@ -184,7 +184,7 @@ window.GwMailBoot = function () {
 
   async function detectStorage() {
     try {
-      var res = await fetch("/mails", { cache: "no-store", headers: { accept: "application/json" } });
+      var res = await fetch("/api/mails", { cache: "no-store", headers: { accept: "application/json" } });
       if (res.status === 401) return { mode: "locked", mails: [], reason: "로그인이 필요합니다. 메일은 로그인한 계정의 데이터베이스에만 저장됩니다." };
       if (!res.ok) return { mode: "error", mails: [], reason: "데이터베이스에서 메일을 불러오지 못했습니다." };
       var data = await res.json();
@@ -287,7 +287,7 @@ window.GwMailBoot = function () {
     }
 
     if (added.length) {
-      var saved = await apiSend("/mails", {
+      var saved = await apiSend("/api/mails", {
         method: "POST",
         body: JSON.stringify({ mails: added.map(toPayload) }),
       });
@@ -298,7 +298,7 @@ window.GwMailBoot = function () {
         return;
       }
       dupes += Number(saved.data.duplicates) || 0;
-      var listed = await apiSend("/mails");
+      var listed = await apiSend("/api/mails");
       if (listed.ok && listed.data && Array.isArray(listed.data.mails)) {
         mails = listed.data.mails.map(fromServer);
       }
@@ -426,7 +426,7 @@ window.GwMailBoot = function () {
     var previous = Object.assign({}, mail);
     Object.assign(mail, patch);
     render();
-    var saved = await apiSend("/mails/" + encodeURIComponent(id), {
+    var saved = await apiSend("/api/mails/" + encodeURIComponent(id), {
       method: "PATCH",
       body: JSON.stringify({ handled: !!mail.handled, replied: !!mail.replied }),
     });
@@ -444,7 +444,7 @@ window.GwMailBoot = function () {
     }
     if (index < 0) return;
     var removed = mails.splice(index, 1)[0];
-    var saved = await apiSend("/mails/" + encodeURIComponent(id), { method: "DELETE" });
+    var saved = await apiSend("/api/mails/" + encodeURIComponent(id), { method: "DELETE" });
     if (!saved.ok) {
       mails.splice(index, 0, removed);
       statusText = "데이터베이스에서 삭제하지 못했습니다.";

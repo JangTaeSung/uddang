@@ -1,11 +1,11 @@
-<!DOCTYPE html>
+export const inboxHtml = `<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>그룹웨어 메일함</title>
   <meta name="description" content="올린 eml 메일을 모아 보고 처리와 회신을 표시합니다.">
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
   <div class="app">
@@ -39,8 +39,9 @@
     </div>
   </div>
   <noscript><p class="noscript">이 화면은 자바스크립트가 필요합니다.</p></noscript>
-  <script src="js/eml.js?v=4"></script>
-  <script src="js/app.js?v=4"></script>
+  <script src="/js/eml.js?v=5"></script>
+  <script src="/js/app.js?v=5"></script>
   <script>if (window.GwMailBoot) window.GwMailBoot();</script>
 </body>
 </html>
+`;
