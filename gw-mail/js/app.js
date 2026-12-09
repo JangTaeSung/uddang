@@ -3,8 +3,6 @@ window.GwMailBoot = function () {
   if (window.__gwMailStarted) return;
 
   var STORAGE_KEY = "gw-mail.inbox.v1";
-  var BODY_LIMIT = 400000;
-
   var dropzone = document.querySelector("#dropzone");
   var fileInput = document.querySelector("#file");
   if (!dropzone || !fileInput) return;
@@ -370,13 +368,6 @@ window.GwMailBoot = function () {
     return !!marks && marks.length / body.length > 0.2;
   }
 
-  function capBody(body) {
-    if (body.length <= BODY_LIMIT) return body;
-    var cut = body.slice(0, BODY_LIMIT);
-    if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
-    return cut.trimEnd() + "\n\n[본문이 길어 일부만 보관했습니다.]";
-  }
-
   function makePreview(body) {
     var flat = String(body || "").replace(/\s+/g, " ").trim();
     if (!flat) return "내용 없음";
@@ -385,7 +376,7 @@ window.GwMailBoot = function () {
   }
 
   function toMail(filename, parsed) {
-    var body = capBody(parsed.body || "");
+    var body = parsed.body || "";
     var mail = {
       id: makeId(),
       filename: filename,

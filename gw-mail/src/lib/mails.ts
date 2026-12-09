@@ -2,7 +2,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { sql } from "./db";
 import type { PublicMail } from "./types";
 
-const BODY_LIMIT = 400000;
 const BATCH_LIMIT = 20;
 
 export type MailStage = "production" | "preview";
@@ -122,12 +121,12 @@ export async function removeMail(owner: string, stage: MailStage, id: string): P
 function parseOne(item: unknown): IncomingMail | null {
   if (!item || typeof item !== "object") return null;
   const source = item as Record<string, unknown>;
-  const subject = clip(source.subject, 1000);
-  const fromName = clip(source.fromName, 1000);
-  const fromEmail = clip(source.fromEmail, 1000);
-  const filename = clip(source.filename, 300);
-  const dateRaw = clip(source.dateRaw, 200);
-  const body = clip(source.body, BODY_LIMIT);
+  const subject = clip(source.subject);
+  const fromName = clip(source.fromName);
+  const fromEmail = clip(source.fromEmail);
+  const filename = clip(source.filename);
+  const dateRaw = clip(source.dateRaw);
+  const body = clip(source.body);
   if (!filename && !subject && !body) return null;
   if (!subject && !fromName && !body) return null;
   let date: string | null = null;
@@ -148,9 +147,9 @@ function parseOne(item: unknown): IncomingMail | null {
   };
 }
 
-function clip(value: unknown, max: number): string {
+function clip(value: unknown): string {
   if (typeof value !== "string") return "";
-  return value.replace(/\u0000/g, "").trim().slice(0, max);
+  return value.replace(/\u0000/g, "").trim();
 }
 
 function contentKey(mail: IncomingMail): string {

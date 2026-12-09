@@ -24,7 +24,6 @@ export async function POST(request: Request) {
   let payload: unknown;
   try {
     const raw = await request.text();
-    if (raw.length > 8_000_000) return json({ error: "too_large" }, 413);
     payload = JSON.parse(raw);
   } catch {
     return json({ error: "invalid" }, 400);
