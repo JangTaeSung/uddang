@@ -42,13 +42,13 @@ export async function handleMail(request: Request, path: string[] | undefined): 
           return json({ error: "invalid" }, 400);
         }
         if (!payload || typeof payload !== "object") return json({ error: "invalid" }, 400);
-        const body = payload as { handled?: unknown; replied?: unknown };
-        if (typeof body.handled !== "boolean" || typeof body.replied !== "boolean") {
+        const body = payload as { handled?: unknown; replied?: unknown; held?: unknown };
+        if (typeof body.handled !== "boolean" || typeof body.replied !== "boolean" || typeof body.held !== "boolean") {
           return json({ error: "invalid" }, 400);
         }
-        const updated = await setFlags(who.owner, who.stage, id, body.handled, body.replied);
+        const updated = await setFlags(who.owner, who.stage, id, body.handled, body.replied, body.held);
         if (!updated) return json({ error: "missing" }, 404);
-        return json({ storage: "server", id, handled: body.handled, replied: body.replied });
+        return json({ storage: "server", id, handled: body.handled, replied: body.replied, held: body.held });
       }
       if (request.method === "DELETE") {
         const removed = await removeMail(who.owner, who.stage, id);

@@ -39,6 +39,11 @@ create index if not exists mails_owner_stage_created_idx
 alter table mails add column if not exists cc_line text not null default '';
 `,
   },
+  {
+    name: "003_mail_held.sql",
+    sql: `alter table mails add column if not exists held boolean not null default false;
+`,
+  },
 ];
 
 function readEnv(name: string): string {

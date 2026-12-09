@@ -42,6 +42,8 @@ assert.equal(addedA.added.length, 1);
 assert.equal(addedA.duplicates, 0);
 assert.equal(addedA.added[0].subject, "주간 회의");
 assert.equal(addedA.added[0].handled, false);
+assert.equal(addedA.added[0].replied, false);
+assert.equal(addedA.added[0].held, false);
 assert.equal(addedA.added[0].fromName, "박서연");
 
 const again = await insertMails("user-a", "production", [sample]);
@@ -83,16 +85,37 @@ assert.equal(listPreview.length, 1);
 assert.notEqual(listA[0].id, listB[0].id);
 assert.notEqual(listA[0].id, listPreview[0].id);
 
-const updated = await setFlags("user-a", "production", listA[0].id, true, true);
+const updated = await setFlags("user-a", "production", listA[0].id, true, true, true);
 assert.equal(updated, true);
-const missed = await setFlags("user-b", "production", listA[0].id, true, true);
+const missed = await setFlags("user-b", "production", listA[0].id, true, true, true);
 assert.equal(missed, false);
 const after = await listMails("user-a", "production");
 const other = await listMails("user-b", "production");
 assert.equal(after[0].handled, true);
 assert.equal(after[0].replied, true);
+assert.equal(after[0].held, true);
 assert.equal(other[0].handled, false);
 assert.equal(other[0].replied, false);
+assert.equal(other[0].held, false);
+
+const heldOnly = await handleMail(new Request("http://127.0.0.1/mails/" + saved.added[0].id, {
+  method: "PATCH",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ handled: false, replied: false, held: true }),
+}), [saved.added[0].id]);
+assert.equal(heldOnly.status, 200);
+const heldBody = await heldOnly.json();
+assert.equal(heldBody.held, true);
+assert.equal(heldBody.handled, false);
+const heldRow = (await listMails("user:dev", "production")).find((mail) => mail.id === saved.added[0].id);
+assert.equal(heldRow?.held, true);
+assert.equal(heldRow?.handled, false);
+const missingHeld = await handleMail(new Request("http://127.0.0.1/mails/" + saved.added[0].id, {
+  method: "PATCH",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ handled: true, replied: false }),
+}), [saved.added[0].id]);
+assert.equal(missingHeld.status, 400);
 
 const removedOther = await removeMail("user-b", "production", listA[0].id);
 assert.equal(removedOther, false);

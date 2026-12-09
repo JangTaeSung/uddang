@@ -45,12 +45,14 @@ button:focus-visible, .file-input:focus-visible + .file-button, label.file-butto
 }
 
 .top {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+  display: grid;
+  grid-template-columns: minmax(240px, 0.85fr) minmax(460px, 1.4fr);
+  gap: 28px;
   align-items: stretch;
   padding: 28px 32px 22px;
 }
+
+.brand { min-width: 0; align-self: start; }
 
 .eyebrow {
   margin: 0 0 6px;
@@ -69,7 +71,7 @@ h1 {
 }
 
 .lede {
-  max-width: 62ch;
+  max-width: 36em;
   margin: 10px 0 0;
   color: var(--muted);
 }
@@ -115,6 +117,7 @@ h1 {
   grid-template-columns: 1fr 1fr;
   gap: 16px;
   align-items: stretch;
+  height: 100%;
   min-width: 0;
 }
 
@@ -126,7 +129,7 @@ h1 {
   background: var(--sheet);
   border: 1px solid var(--line);
   border-radius: 16px;
-  padding: 14px 16px 16px;
+  padding: 16px;
   box-shadow: var(--shadow);
 }
 
@@ -151,9 +154,11 @@ h1 {
 }
 
 .paste-save {
+  display: block;
+  width: 100%;
   border: 0;
-  border-radius: 999px;
-  min-height: 36px;
+  border-radius: 12px;
+  min-height: 40px;
   padding: 0 14px;
   background: var(--pine);
   color: #fff;
@@ -171,7 +176,7 @@ h1 {
   background: var(--sheet);
   border: 1.5px dashed #c9beae;
   border-radius: 16px;
-  padding: 18px 18px 16px;
+  padding: 16px;
   box-shadow: var(--shadow);
 }
 
@@ -198,7 +203,7 @@ h1 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
+  min-height: 40px;
   padding: 0 14px;
   border-radius: 999px;
   background: var(--pine);
@@ -248,6 +253,10 @@ h1 {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+
+.filter[data-filter="all"] {
+  grid-column: 1 / -1;
 }
 
 .filter {
@@ -379,6 +388,7 @@ h1 {
 
 .badge.handled { background: #d7efe3; color: var(--pine-dark); }
 .badge.replied { background: var(--sea-soft); color: var(--sea); }
+.badge.held { background: #f6ead4; color: #7a4e12; }
 
 .row-delete, .text-button, .solid, .toggle {
   border-radius: 999px;
@@ -492,6 +502,12 @@ h1 {
   color: var(--sea);
 }
 
+.toggle.held[aria-pressed="true"] {
+  background: #f6ead4;
+  border-color: #e2d0b0;
+  color: #7a4e12;
+}
+
 .text-button.danger { margin-left: auto; color: var(--danger); }
 .text-button.danger:hover { background: var(--danger-soft); }
 
@@ -547,8 +563,9 @@ h1 {
 @media (max-width: 860px) {
   html, body, .app { height: auto; min-height: 100%; }
   .top, .workspace { padding-left: 16px; padding-right: 16px; }
+  .top { grid-template-columns: 1fr; gap: 16px; }
   .workspace { grid-template-columns: 1fr; }
-  .intake { grid-template-columns: 1fr; }
+  .intake { grid-template-columns: 1fr; height: auto; }
   .workspace { padding-bottom: 16px; }
   .mail-list { max-height: 480px; }
   .text-button.danger { margin-left: 0; }

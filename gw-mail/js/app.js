@@ -156,6 +156,10 @@ window.GwMailBoot = function () {
       void updateMail(mail.id, { replied: !mail.replied });
       return;
     }
+    if (action === "toggle-held" && mail) {
+      void updateMail(mail.id, { held: !mail.held });
+      return;
+    }
     if (action === "ask-delete" && mail) {
       pendingDeleteId = mail.id;
       render();
@@ -508,6 +512,7 @@ window.GwMailBoot = function () {
       preview: makePreview(body),
       handled: false,
       replied: false,
+      held: false,
       addedAt: Date.now(),
     };
     mail.fingerprint = fingerprintOf(mail);
@@ -540,7 +545,7 @@ window.GwMailBoot = function () {
     render();
     var saved = await apiSend("/api/mails/" + encodeURIComponent(id), {
       method: "PATCH",
-      body: JSON.stringify({ handled: !!mail.handled, replied: !!mail.replied }),
+      body: JSON.stringify({ handled: !!mail.handled, replied: !!mail.replied, held: !!mail.held }),
     });
     if (!saved.ok) {
       Object.assign(mail, previous);
@@ -586,14 +591,16 @@ window.GwMailBoot = function () {
       preview: typeof mail.preview === "string" ? mail.preview : makePreview(body),
       handled: !!mail.handled,
       replied: !!mail.replied,
+      held: !!mail.held,
       addedAt: typeof mail.addedAt === "number" ? mail.addedAt : 0,
     };
   }
 
   function matches(mail) {
-    if (filter === "pending") return !mail.handled;
+    if (filter === "pending") return !mail.handled && !mail.held;
     if (filter === "handled") return !!mail.handled;
     if (filter === "replied") return !!mail.replied;
+    if (filter === "held") return !!mail.held;
     return true;
   }
 
@@ -610,9 +617,10 @@ window.GwMailBoot = function () {
   }
 
   function countFor(id) {
-    if (id === "pending") return mails.filter(function (mail) { return !mail.handled; }).length;
+    if (id === "pending") return mails.filter(function (mail) { return !mail.handled && !mail.held; }).length;
     if (id === "handled") return mails.filter(function (mail) { return mail.handled; }).length;
     if (id === "replied") return mails.filter(function (mail) { return mail.replied; }).length;
+    if (id === "held") return mails.filter(function (mail) { return mail.held; }).length;
     return mails.length;
   }
 
@@ -691,8 +699,9 @@ window.GwMailBoot = function () {
     if (storageMode === "locked") return "로그인한 뒤에 메일을 올릴 수 있습니다.";
     if (!mails.length) return "아직 올린 메일이 없습니다. .eml 파일을 놓거나 메일 전문을 붙여넣으세요.";
     if (filter === "pending") return "미처리 메일이 없습니다.";
-    if (filter === "handled") return "처리한 메일이 없습니다.";
-    if (filter === "replied") return "회신한 메일이 없습니다.";
+    if (filter === "handled") return "처리완료 메일이 없습니다.";
+    if (filter === "replied") return "회신완료 메일이 없습니다.";
+    if (filter === "held") return "보류한 메일이 없습니다.";
     return "표시할 메일이 없습니다.";
   }
 
@@ -722,8 +731,9 @@ window.GwMailBoot = function () {
 
     var foot = document.createElement("div");
     foot.className = "mail-foot";
-    if (mail.handled) foot.appendChild(el("span", "badge handled", "처리함"));
-    if (mail.replied) foot.appendChild(el("span", "badge replied", "회신함"));
+    if (mail.handled) foot.appendChild(el("span", "badge handled", "처리완료"));
+    if (mail.replied) foot.appendChild(el("span", "badge replied", "회신완료"));
+    if (mail.held) foot.appendChild(el("span", "badge held", "보류"));
     var del = document.createElement("button");
     del.type = "button";
     del.className = "row-delete";
@@ -748,7 +758,7 @@ window.GwMailBoot = function () {
       var copy = storageMode === "locked"
         ? "이 화면의 메일은 로그인한 계정에만 저장됩니다."
         : (mails.length
-          ? "목록에서 메일을 고르면 본문이 여기에 나옵니다. 처리함과 회신함은 메일마다 직접 켜고 끕니다."
+          ? "목록에서 메일을 고르면 본문이 여기에 나옵니다. 처리완료, 회신완료, 보류는 메일마다 직접 켜고 끕니다."
           : "eml 파일을 올리거나 메일 전문을 붙여넣으면 이 자리에서 내용을 읽고, 처리와 회신을 표시할 수 있습니다.");
       empty.appendChild(el("h2", "", title));
       empty.appendChild(el("p", "", copy));
@@ -773,8 +783,9 @@ window.GwMailBoot = function () {
 
     var actions = document.createElement("div");
     actions.className = "actions";
-    actions.appendChild(toggleButton("toggle-handled", "처리함", mail.handled));
-    actions.appendChild(toggleButton("toggle-replied", "회신함", mail.replied));
+    actions.appendChild(toggleButton("toggle-handled", "처리완료", mail.handled));
+    actions.appendChild(toggleButton("toggle-replied", "회신완료", mail.replied));
+    actions.appendChild(toggleButton("toggle-held", "보류", mail.held));
     var ask = document.createElement("button");
     ask.type = "button";
     ask.className = "text-button danger";
@@ -837,7 +848,8 @@ window.GwMailBoot = function () {
   function toggleButton(action, label, pressed) {
     var button = document.createElement("button");
     button.type = "button";
-    button.className = "toggle" + (action === "toggle-replied" ? " replied" : " handled");
+    var kind = action === "toggle-replied" ? " replied" : action === "toggle-held" ? " held" : " handled";
+    button.className = "toggle" + kind;
     button.setAttribute("data-action", action);
     button.setAttribute("aria-pressed", pressed ? "true" : "false");
     button.setAttribute("aria-label", label + (pressed ? ", 표시됨" : ", 표시 안 됨"));

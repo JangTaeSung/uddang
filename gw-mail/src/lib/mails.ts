@@ -33,10 +33,11 @@ type MailRow = {
   preview: string;
   handled: boolean;
   replied: boolean;
+  held: boolean;
   created_at: Date | string;
 };
 
-const COLUMNS = `id, filename, subject, from_name, from_email, to_line, cc_line, mail_date, date_raw, body, preview, handled, replied, created_at`;
+const COLUMNS = `id, filename, subject, from_name, from_email, to_line, cc_line, mail_date, date_raw, body, preview, handled, replied, held, created_at`;
 
 export function parseBatch(payload: unknown): IncomingMail[] | null {
   if (!payload || typeof payload !== "object") return null;
@@ -73,9 +74,9 @@ export async function insertMails(
     const rows = await sql<MailRow>(
       `insert into mails (
          id, owner, stage, content_key, filename, subject, from_name, from_email,
-         to_line, cc_line, mail_date, date_raw, body, preview, handled, replied
+         to_line, cc_line, mail_date, date_raw, body, preview, handled, replied, held
        ) values (
-         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, false, false
+         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, false, false, false
        )
        on conflict (owner, stage, content_key) do nothing
        returning ${COLUMNS}`,
@@ -108,12 +109,13 @@ export async function setFlags(
   id: string,
   handled: boolean,
   replied: boolean,
+  held: boolean,
 ): Promise<boolean> {
   const rows = await sql<{ id: string }>(
-    `update mails set handled = $4, replied = $5
+    `update mails set handled = $4, replied = $5, held = $6
      where id = $1 and owner = $2 and stage = $3
      returning id`,
-    [id, owner, stage, handled, replied],
+    [id, owner, stage, handled, replied, held],
   );
   return rows.length > 0;
 }
@@ -204,6 +206,7 @@ function toPublic(row: MailRow): PublicMail {
     preview: row.preview,
     handled: row.handled === true,
     replied: row.replied === true,
+    held: row.held === true,
     addedAt: timeMs(row.created_at),
   };
 }
