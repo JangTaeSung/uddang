@@ -1,7 +1,6 @@
 window.GwMailBoot = function () {
   "use strict";
   if (window.__gwMailStarted) return;
-  window.__gwMailStarted = true;
 
   var STORAGE_KEY = "gw-mail.inbox.v1";
   var BODY_LIMIT = 400000;
@@ -9,6 +8,7 @@ window.GwMailBoot = function () {
   var dropzone = document.querySelector("#dropzone");
   var fileInput = document.querySelector("#file");
   if (!dropzone || !fileInput) return;
+  window.__gwMailStarted = true;
   var listEl = document.querySelector("#list");
   var readerEl = document.querySelector("#reader");
   var statusEl = document.querySelector("#status");
@@ -758,3 +758,8 @@ window.GwMailBoot = function () {
     return node;
   }
 };
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", function () { window.GwMailBoot(); });
+} else {
+  window.GwMailBoot();
+}
