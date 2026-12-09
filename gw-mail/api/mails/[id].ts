@@ -1,6 +1,6 @@
-import { requireIdentity } from "../../cursor/identity.js";
-import "../../src/lib/db.js";
-import { handleMail, safeDetail } from "../../src/lib/mail-http.js";
+import { requireIdentity } from "../../cursor/identity";
+import "../../src/lib/db";
+import { handleMail, safeDetail } from "../../src/lib/mail-http";
 
 export const runtime = "nodejs";
 

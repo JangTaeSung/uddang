@@ -1,7 +1,6 @@
 {
   "name": "gw-mail",
   "private": true,
-  "type": "module",
   "scripts": {
     "build": "node scripts/migrate.mjs",
     "test:mails": "NODE_ENV=production tsx scripts/test-mails.ts"

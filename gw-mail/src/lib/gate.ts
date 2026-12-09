@@ -1,5 +1,5 @@
-import { requireIdentity } from "../../cursor/identity.js";
-import type { MailStage } from "./mails.js";
+import { requireIdentity } from "../../cursor/identity";
+import type { MailStage } from "./mails";
 
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",

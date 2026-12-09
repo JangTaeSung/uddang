@@ -1,5 +1,5 @@
-import { json, viewer } from "./gate.js";
-import { insertMails, listMails, parseBatch, removeMail, setFlags } from "./mails.js";
+import { json, viewer } from "./gate";
+import { insertMails, listMails, parseBatch, removeMail, setFlags } from "./mails";
 
 export function safeDetail(error: unknown): string {
   const raw = error instanceof Error ? error.message : "unknown";

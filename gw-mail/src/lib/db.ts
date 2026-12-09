@@ -1,7 +1,6 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import pg from "pg";
 
 // Kept in the function bundle. The published host may not ship the migrations
@@ -56,9 +55,8 @@ type LocalDb = {
 };
 
 function migrationsDir(): string | null {
-  const here = dirname(fileURLToPath(import.meta.url));
   const candidates = [
-    join(here, "../../migrations"),
+    join(__dirname, "../../migrations"),
     join(process.cwd(), "migrations"),
     join(process.cwd(), "gw-mail", "migrations"),
   ];
