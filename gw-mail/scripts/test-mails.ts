@@ -47,6 +47,10 @@ const again = await insertMails("user-a", "production", [sample]);
 assert.equal(again.added.length, 0);
 assert.equal(again.duplicates, 1);
 
+const sameHeaders = await insertMails("user-a", "production", [{ ...sample, body: "본문만 다른 같은 메일" }]);
+assert.equal(sameHeaders.added.length, 0);
+assert.equal(sameHeaders.duplicates, 1);
+
 const addedB = await insertMails("user-b", "production", [sample]);
 assert.equal(addedB.added.length, 1);
 

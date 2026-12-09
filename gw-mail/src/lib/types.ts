@@ -4,6 +4,8 @@ export type PublicMail = {
   subject: string;
   fromName: string;
   fromEmail: string;
+  to: string;
+  cc: string;
   date: string | null;
   dateRaw: string;
   body: string;

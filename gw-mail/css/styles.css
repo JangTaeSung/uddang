@@ -110,6 +110,53 @@ h1 {
 
 .status.is-warn { color: var(--danger); }
 
+.intake {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.paste {
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 16px 16px;
+  box-shadow: var(--shadow);
+}
+
+.paste-label {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.paste textarea {
+  display: block;
+  width: 100%;
+  min-height: 132px;
+  margin: 8px 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  resize: vertical;
+  font: inherit;
+}
+
+.paste-save {
+  border: 0;
+  border-radius: 999px;
+  min-height: 36px;
+  padding: 0 14px;
+  background: var(--pine);
+  color: #fff;
+  font-weight: 700;
+}
+
+.paste-save:hover { background: var(--pine-dark); }
+.paste-save:disabled { opacity: 0.6; cursor: progress; }
+
 .dropzone {
   background: var(--sheet);
   border: 1.5px dashed #c9beae;

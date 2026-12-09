@@ -72,6 +72,13 @@ window.GwMailBoot = function () {
     render();
   };
 
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (!form || form.id !== "paste-form") return;
+    event.preventDefault();
+    void savePaste();
+  });
+
   document.addEventListener("change", function (event) {
     var target = event.target;
     if (!target || target.id !== "file") return;
@@ -216,7 +223,7 @@ window.GwMailBoot = function () {
       return;
     }
     label.textContent = "계정 보관";
-    lede.textContent = "그룹웨어에서 받은 .eml을 올려 두고, 처리와 회신 여부를 직접 표시합니다. 메일과 표시는 로그인한 계정의 데이터베이스에만 저장되고, 다른 사람은 볼 수 없습니다.";
+      lede.textContent = "그룹웨어에서 받은 .eml을 올리거나 복사한 메일 전문을 붙여 두고, 처리와 회신 여부를 직접 표시합니다. 메일과 표시는 로그인한 계정의 데이터베이스에만 저장되고, 다른 사람은 볼 수 없습니다.";
   }
 
   function hasFiles(event) {
@@ -341,12 +348,102 @@ window.GwMailBoot = function () {
     if (fill) fill.style.width = pct + "%";
   }
 
+  var pasteSaving = false;
+
+  async function savePaste() {
+    var box = document.querySelector("#paste-text");
+    var button = document.querySelector("#paste-save");
+    var text = box ? box.value : "";
+    if (pasteSaving) return;
+    if (!String(text || "").trim()) {
+      statusText = "붙여넣을 메일 전문이 없습니다.";
+      render();
+      return;
+    }
+    if (!window.GwPaste || typeof window.GwPaste.parsePaste !== "function") {
+      statusText = "메일 전문 해석기를 불러오지 못했습니다.";
+      render();
+      return;
+    }
+    var parsed = window.GwPaste.parsePaste(text);
+    if (!parsed || ((!parsed.subject || parsed.subject === "(제목 없음)") && (!parsed.fromName || parsed.fromName === "보낸 사람 없음"))) {
+      statusText = "메일 전문에서 제목이나 보낸 사람을 찾지 못했습니다.";
+      render();
+      return;
+    }
+    if (storageMode !== "server") {
+      var detected = await detectStorage();
+      storageMode = detected.mode;
+      if (detected.mode === "server") mails = (detected.mails || []).map(fromServer);
+      applyStorageCopy();
+      document.documentElement.dataset.gwReady = storageMode;
+    }
+    if (storageMode !== "server") {
+      statusText = storageMode === "locked"
+        ? "로그인이 필요합니다. 메일은 로그인한 계정의 데이터베이스에만 저장됩니다."
+        : (detected && detected.reason) || "데이터베이스에 연결되지 않아 메일을 저장하지 못했습니다.";
+      render();
+      return;
+    }
+    var mail = toMail("", parsed);
+    if (mails.some(function (item) { return item.fingerprint === mail.fingerprint; })) {
+      statusText = "이미 같은 메일이 있습니다.";
+      render();
+      return;
+    }
+    pasteSaving = true;
+    if (button) {
+      button.disabled = true;
+      button.textContent = "저장 중";
+    }
+    statusText = "메일 전문을 저장하는 중입니다.";
+    setProgress(1, 2);
+    renderStatus();
+    var saved = await apiSend("/api/mails", {
+      method: "POST",
+      body: JSON.stringify({ mails: [toPayload(mail)] }),
+    });
+    pasteSaving = false;
+    if (button) {
+      button.disabled = false;
+      button.textContent = "저장";
+    }
+    if (!saved.ok || !saved.data || saved.data.storage !== "server") {
+      statusText = withDetail("메일 전문을 저장하지 못했습니다.", saved.data);
+      setProgress(0, 0);
+      render();
+      return;
+    }
+    if (Number(saved.data.duplicates) > 0 && !(saved.data.added || []).length) {
+      statusText = "이미 같은 메일이 있습니다.";
+      setProgress(0, 0);
+      render();
+      return;
+    }
+    var listed = await apiSend("/api/mails");
+    if (listed.ok && listed.data && Array.isArray(listed.data.mails)) {
+      mails = listed.data.mails.map(fromServer);
+    }
+    var created = Array.isArray(saved.data.added) ? saved.data.added.map(fromServer) : [];
+    if (created.length) {
+      selectedId = created[0].id;
+      pendingDeleteId = null;
+      focusReader = true;
+      if (box) box.value = "";
+    }
+    statusText = created.length ? "메일 전문 1통을 저장했습니다." : "메일 전문을 저장하지 못했습니다.";
+    setProgress(0, 0);
+    render();
+  }
+
   function toPayload(mail) {
     return {
       filename: mail.filename,
       subject: mail.subject,
       fromName: mail.fromName,
       fromEmail: mail.fromEmail,
+      to: mail.to || "",
+      cc: mail.cc || "",
       date: mail.date,
       dateRaw: mail.dateRaw,
       body: mail.body,
@@ -403,6 +500,8 @@ window.GwMailBoot = function () {
       subject: parsed.subject,
       fromName: parsed.fromName,
       fromEmail: parsed.fromEmail || "",
+      to: parsed.to || "",
+      cc: parsed.cc || "",
       date: parsed.date,
       dateRaw: parsed.dateRaw || "",
       body: body,
@@ -416,7 +515,10 @@ window.GwMailBoot = function () {
   }
 
   function fingerprintOf(mail) {
-    return [mail.subject, mail.fromName, mail.fromEmail, mail.date || mail.dateRaw, mail.body].join("\u0001");
+    var subject = String(mail.subject || "").replace(/\s+/g, " ").trim();
+    var when = mail.dateRaw || mail.date || "";
+    var sender = String(mail.fromEmail || mail.fromName || "").trim().toLowerCase();
+    return [subject, when, sender].join("\u0001");
   }
 
   function fromServer(mail) {
@@ -476,6 +578,8 @@ window.GwMailBoot = function () {
       subject: mail.subject,
       fromName: typeof mail.fromName === "string" && mail.fromName ? mail.fromName : "보낸 사람 없음",
       fromEmail: typeof mail.fromEmail === "string" ? mail.fromEmail : "",
+      to: typeof mail.to === "string" ? mail.to : "",
+      cc: typeof mail.cc === "string" ? mail.cc : "",
       date: typeof mail.date === "string" ? mail.date : null,
       dateRaw: typeof mail.dateRaw === "string" ? mail.dateRaw : "",
       body: body,
@@ -562,7 +666,7 @@ window.GwMailBoot = function () {
 
   function emptyCopy() {
     if (storageMode === "locked") return "로그인한 뒤에 메일을 올릴 수 있습니다.";
-    if (!mails.length) return "아직 올린 메일이 없습니다. 위의 영역에 .eml 파일을 놓아 주세요.";
+    if (!mails.length) return "아직 올린 메일이 없습니다. .eml 파일을 놓거나 메일 전문을 붙여넣으세요.";
     if (filter === "pending") return "미처리 메일이 없습니다.";
     if (filter === "handled") return "처리한 메일이 없습니다.";
     if (filter === "replied") return "회신한 메일이 없습니다.";
@@ -622,7 +726,7 @@ window.GwMailBoot = function () {
         ? "이 화면의 메일은 로그인한 계정에만 저장됩니다."
         : (mails.length
           ? "목록에서 메일을 고르면 본문이 여기에 나옵니다. 처리함과 회신함은 메일마다 직접 켜고 끕니다."
-          : "eml 파일을 올리면 이 자리에서 내용을 읽고, 처리와 회신을 표시할 수 있습니다.");
+          : "eml 파일을 올리거나 메일 전문을 붙여넣으면 이 자리에서 내용을 읽고, 처리와 회신을 표시할 수 있습니다.");
       empty.appendChild(el("h2", "", title));
       empty.appendChild(el("p", "", copy));
       readerEl.appendChild(empty);
@@ -638,6 +742,8 @@ window.GwMailBoot = function () {
     var meta = document.createElement("div");
     meta.className = "meta";
     meta.appendChild(metaLine("보낸 사람", senderText(mail)));
+    if (mail.to) meta.appendChild(metaLine("수신", mail.to));
+    if (mail.cc) meta.appendChild(metaLine("참조", mail.cc));
     meta.appendChild(metaLine("날짜", formatDate(mail)));
     if (mail.filename) meta.appendChild(metaLine("파일", mail.filename));
     head.appendChild(meta);

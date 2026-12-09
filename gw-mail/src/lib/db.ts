@@ -33,6 +33,12 @@ create index if not exists mails_owner_stage_created_idx
   on mails (owner, stage, created_at desc);
 `,
   },
+  {
+    name: "002_mail_recipients.sql",
+    sql: `alter table mails add column if not exists to_line text not null default '';
+alter table mails add column if not exists cc_line text not null default '';
+`,
+  },
 ];
 
 function readEnv(name: string): string {

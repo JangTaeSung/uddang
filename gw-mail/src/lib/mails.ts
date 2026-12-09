@@ -11,6 +11,8 @@ export type IncomingMail = {
   subject: string;
   fromName: string;
   fromEmail: string;
+  to: string;
+  cc: string;
   date: string | null;
   dateRaw: string;
   body: string;
@@ -22,6 +24,8 @@ type MailRow = {
   subject: string;
   from_name: string;
   from_email: string;
+  to_line: string;
+  cc_line: string;
   mail_date: Date | string | null;
   date_raw: string;
   body: string;
@@ -31,7 +35,7 @@ type MailRow = {
   created_at: Date | string;
 };
 
-const COLUMNS = `id, filename, subject, from_name, from_email, mail_date, date_raw, body, preview, handled, replied, created_at`;
+const COLUMNS = `id, filename, subject, from_name, from_email, to_line, cc_line, mail_date, date_raw, body, preview, handled, replied, created_at`;
 
 export function parseBatch(payload: unknown): IncomingMail[] | null {
   if (!payload || typeof payload !== "object") return null;
@@ -67,9 +71,9 @@ export async function insertMails(
     const rows = await sql<MailRow>(
       `insert into mails (
          id, owner, stage, content_key, filename, subject, from_name, from_email,
-         mail_date, date_raw, body, preview, handled, replied
+         to_line, cc_line, mail_date, date_raw, body, preview, handled, replied
        ) values (
-         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, false, false
+         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, false, false
        )
        on conflict (owner, stage, content_key) do nothing
        returning ${COLUMNS}`,
@@ -82,6 +86,8 @@ export async function insertMails(
         mail.subject,
         mail.fromName,
         mail.fromEmail,
+        mail.to || "",
+        mail.cc || "",
         mail.date,
         mail.dateRaw,
         mail.body,
@@ -124,6 +130,8 @@ function parseOne(item: unknown): IncomingMail | null {
   const subject = clip(source.subject);
   const fromName = clip(source.fromName);
   const fromEmail = clip(source.fromEmail);
+  const to = clip(source.to);
+  const cc = clip(source.cc);
   const filename = clip(source.filename);
   const dateRaw = clip(source.dateRaw);
   const body = clip(source.body);
@@ -141,6 +149,8 @@ function parseOne(item: unknown): IncomingMail | null {
     subject: subject || "(제목 없음)",
     fromName: fromName || "보낸 사람 없음",
     fromEmail,
+    to,
+    cc,
     date,
     dateRaw,
     body,
@@ -153,9 +163,10 @@ function clip(value: unknown): string {
 }
 
 function contentKey(mail: IncomingMail): string {
-  return createHash("sha256")
-    .update([mail.subject, mail.fromName, mail.fromEmail, mail.date || mail.dateRaw, mail.body].join("\u0001"))
-    .digest("hex");
+  const subject = mail.subject.replace(/\s+/g, " ").trim();
+  const when = (mail.dateRaw || mail.date || "").trim();
+  const sender = (mail.fromEmail || mail.fromName).trim().toLowerCase();
+  return createHash("sha256").update([subject, when, sender].join("\u0001")).digest("hex");
 }
 
 function makePreview(body: string): string {
@@ -172,6 +183,8 @@ function toPublic(row: MailRow): PublicMail {
     subject: row.subject,
     fromName: row.from_name,
     fromEmail: row.from_email,
+    to: row.to_line || "",
+    cc: row.cc_line || "",
     date: iso(row.mail_date),
     dateRaw: row.date_raw || "",
     body: row.body,
