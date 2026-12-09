@@ -4,7 +4,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build && node scripts/migrate.mjs && cp -r public .next/standalone/public && cp -r .next/static .next/standalone/.next/static",
-    "start": "HOSTNAME=0.0.0.0 node .next/standalone/server.js",
+    "start": "node server.mjs",
     "test:mails": "NODE_ENV=production tsx scripts/test-mails.ts"
   },
   "dependencies": {
