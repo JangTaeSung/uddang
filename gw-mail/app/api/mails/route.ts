@@ -19,13 +19,13 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   if (!databaseUrl) return json({ storage: "browser" }, 409);
-  const length = Number(request.headers.get("content-length") || 0);
-  if (Number.isFinite(length) && length > 8_000_000) return json({ error: "too_large" }, 413);
   const who = await viewer(request);
   if (who instanceof Response) return who;
   let payload: unknown;
   try {
-    payload = await request.json();
+    const raw = await request.text();
+    if (raw.length > 8_000_000) return json({ error: "too_large" }, 413);
+    payload = JSON.parse(raw);
   } catch {
     return json({ error: "invalid" }, 400);
   }

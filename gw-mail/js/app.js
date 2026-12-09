@@ -8,6 +8,7 @@ window.GwMailBoot = function () {
 
   var dropzone = document.querySelector("#dropzone");
   var fileInput = document.querySelector("#file");
+  if (!dropzone || !fileInput) return;
   var listEl = document.querySelector("#list");
   var readerEl = document.querySelector("#reader");
   var statusEl = document.querySelector("#status");
@@ -246,7 +247,15 @@ window.GwMailBoot = function () {
         body: JSON.stringify({ mails: added.map(toPayload) }),
       });
       if (!saved.ok || !saved.data || saved.data.storage !== "server") {
-        statusText = saved.status === 413 ? "메일이 너무 커서 저장하지 못했습니다." : "서버에 저장하지 못했습니다.";
+        mails = mails.concat(added);
+        var fallback = added.slice().sort(function (a, b) { return sortTime(b) - sortTime(a); })[0];
+        selectedId = fallback.id;
+        pendingDeleteId = null;
+        focusReader = true;
+        persist();
+        statusText = saved.status === 413
+          ? "메일이 너무 커서 서버에는 남기지 못하고 이 브라우저에만 두었습니다."
+          : "서버에 저장하지 못해 이 브라우저에만 두었습니다.";
         render();
         return;
       }
