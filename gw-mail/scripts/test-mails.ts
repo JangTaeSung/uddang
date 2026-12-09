@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { GET as listMailsRoute, POST as saveMailsRoute } from "../api/mails";
+import { DELETE as deleteMailRoute } from "../api/mails/[id]";
 import { handleMail } from "../src/lib/mail-http";
 import { insertMails, listMails, removeMail, setFlags } from "../src/lib/mails";
 
@@ -85,6 +87,24 @@ assert.equal(visible.storage, "server");
 assert.equal(visible.mails.length, 1);
 assert.equal(visible.mails[0].subject, "주간 회의");
 assert.equal(visible.mails.some((mail: { id: string }) => mail.id === listB[0].id), false);
+
+const listed = await listMailsRoute(new Request("http://127.0.0.1/api/mails"));
+assert.equal(listed.status, 200);
+const listedBody = await listed.json();
+assert.equal(listedBody.storage, "server");
+
+const savedRoute = await saveMailsRoute(new Request("http://127.0.0.1/api/mails", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ mails: [{ ...sample, subject: "함수로 저장" }] }),
+}));
+assert.equal(savedRoute.status, 200);
+
+process.env.CURSOR_APP_ID = "gw-mail";
+const locked = await listMailsRoute(new Request("http://127.0.0.1/api/mails"));
+assert.equal(locked.status, 401);
+const lockedDelete = await deleteMailRoute(new Request("http://127.0.0.1/api/mails/00000000-0000-4000-8000-000000000000", { method: "DELETE" }));
+assert.equal(lockedDelete.status, 401);
 
 console.log("mail storage checks passed");
 }
