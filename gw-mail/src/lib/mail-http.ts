@@ -1,0 +1,54 @@
+import { json, viewer } from "./gate";
+import { insertMails, listMails, parseBatch, removeMail, setFlags } from "./mails";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function handleMail(request: Request, path: string[] | undefined): Promise<Response> {
+  const who = await viewer(request);
+  if (who instanceof Response) return who;
+  const parts = path ?? [];
+  try {
+    if (request.method === "GET" && parts.length === 0) {
+      return json({ storage: "server", mails: await listMails(who.owner, who.stage) });
+    }
+    if (request.method === "POST" && parts.length === 0) {
+      let payload: unknown;
+      try {
+        payload = JSON.parse(await request.text());
+      } catch {
+        return json({ error: "invalid" }, 400);
+      }
+      const mails = parseBatch(payload);
+      if (!mails) return json({ error: "invalid" }, 400);
+      const result = await insertMails(who.owner, who.stage, mails);
+      return json({ storage: "server", added: result.added, duplicates: result.duplicates });
+    }
+    if (parts.length === 1 && UUID.test(parts[0])) {
+      const id = parts[0];
+      if (request.method === "PATCH") {
+        let payload: unknown;
+        try {
+          payload = await request.json();
+        } catch {
+          return json({ error: "invalid" }, 400);
+        }
+        if (!payload || typeof payload !== "object") return json({ error: "invalid" }, 400);
+        const body = payload as { handled?: unknown; replied?: unknown };
+        if (typeof body.handled !== "boolean" || typeof body.replied !== "boolean") {
+          return json({ error: "invalid" }, 400);
+        }
+        const updated = await setFlags(who.owner, who.stage, id, body.handled, body.replied);
+        if (!updated) return json({ error: "missing" }, 404);
+        return json({ storage: "server", id, handled: body.handled, replied: body.replied });
+      }
+      if (request.method === "DELETE") {
+        const removed = await removeMail(who.owner, who.stage, id);
+        if (!removed) return json({ error: "missing" }, 404);
+        return json({ storage: "server", id });
+      }
+    }
+  } catch {
+    return json({ error: "unavailable" }, 500);
+  }
+  return json({ error: "missing" }, 404);
+}

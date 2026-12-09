@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { GET, POST } from "../app/mails/route";
+import { handleMail } from "../src/lib/mail-http";
 import { insertMails, listMails, removeMail, setFlags } from "../src/lib/mails";
 
 async function main() {
@@ -13,14 +13,14 @@ const sample = {
   body: "이 문장은 텍스트 본문입니다.",
 };
 
-const browser = await GET(new Request("http://127.0.0.1/api/mails"));
+const browser = await handleMail(new Request("http://127.0.0.1/mails"), []);
 assert.equal(browser.status, 200);
 assert.equal(browser.headers.get("cache-control"), "private, no-store");
 const empty = await browser.json();
 assert.equal(empty.storage, "server");
 assert.deepEqual(empty.mails, []);
 
-const posted = await POST(new Request("http://127.0.0.1/api/mails", {
+const posted = await handleMail(new Request("http://127.0.0.1/mails", {
   method: "POST",
   headers: { "content-type": "application/json" },
   body: JSON.stringify({ mails: [sample] }),
@@ -79,7 +79,7 @@ assert.equal(removed, true);
 assert.equal((await listMails("user-a", "production")).length, 0);
 assert.equal((await listMails("user-b", "production")).length, 1);
 assert.equal((await listMails("user-a", "preview")).length, 1);
-const againList = await GET(new Request("http://127.0.0.1/api/mails"));
+const againList = await handleMail(new Request("http://127.0.0.1/mails"), []);
 const visible = await againList.json();
 assert.equal(visible.storage, "server");
 assert.equal(visible.mails.length, 1);
