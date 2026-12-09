@@ -159,18 +159,58 @@ window.GwMailBoot = function () {
     }
   }
 
+  var accountButton = document.querySelector("#account-storage");
+  if (!accountButton) {
+    var brand = document.querySelector(".brand");
+    if (brand) {
+      accountButton = document.createElement("button");
+      accountButton.type = "button";
+      accountButton.id = "account-storage";
+      accountButton.className = "account-button";
+      accountButton.textContent = "계정 보관으로 전환";
+      var lede = document.querySelector("#storage-lede") || document.querySelector(".lede");
+      if (lede) lede.insertAdjacentElement("afterend", accountButton);
+      else brand.appendChild(accountButton);
+    }
+  }
+  if (accountButton) {
+    accountButton.addEventListener("click", function () { void connectAccount(); });
+  }
+
+  async function connectAccount() {
+    statusText = "계정 보관에 연결하는 중입니다.";
+    renderStatus();
+    var detected = await detectStorage();
+    if (detected.mode !== "server") {
+      storageMode = "browser";
+      statusText = detected.reason || "계정 보관에 연결하지 못했습니다.";
+      applyStorageCopy();
+      render();
+      return;
+    }
+    storageMode = "server";
+    mails = (detected.mails || []).map(fromServer);
+    statusText = "계정 보관에 연결했습니다.";
+    applyStorageCopy();
+    render();
+  }
+
   async function detectStorage() {
     try {
       var res = await fetch("/api/mails", { cache: "no-store", headers: { accept: "application/json" } });
-      if (res.status === 401) return { mode: "locked", mails: [] };
-      if (!res.ok) return { mode: "browser", mails: [] };
+      if (res.status === 401) return { mode: "locked", mails: [], reason: "로그인이 확인되지 않아 계정 보관에 연결하지 못했습니다." };
+      if (res.status === 404) return { mode: "browser", mails: [], reason: "메일 저장 주소가 없어 계정 보관에 연결하지 못했습니다." };
+      if (!res.ok) return { mode: "browser", mails: [], reason: "서버가 " + res.status + "으로 응답해 계정 보관에 연결하지 못했습니다." };
       var data = await res.json();
       if (data && data.storage === "server" && Array.isArray(data.mails)) {
-        return { mode: "server", mails: data.mails };
+        return { mode: "server", mails: data.mails, reason: "" };
       }
-      return { mode: "browser", mails: [] };
+      if (data && data.storage === "browser") {
+        return { mode: "browser", mails: [], reason: "이 화면의 서버에 데이터베이스가 연결되어 있지 않습니다." };
+      }
+      return { mode: "browser", mails: [], reason: "서버 응답에 계정 보관 목록이 없습니다." };
     } catch (err) {
-      return { mode: "browser", mails: [] };
+      return { mode: "browser", mails: [], reason: "서버에 닿지 않아 계정 보관에 연결하지 못했습니다." };
     }
   }
 
@@ -178,6 +218,7 @@ window.GwMailBoot = function () {
     var label = document.querySelector("#storage-label");
     var lede = document.querySelector("#storage-lede");
     if (!label || !lede) return;
+    if (accountButton) accountButton.hidden = storageMode === "server";
     if (storageMode === "server") {
       label.textContent = "계정 보관";
       lede.textContent = "그룹웨어에서 받은 .eml을 올려 두고, 처리와 회신 여부를 직접 표시합니다. 메일과 표시는 로그인한 계정에만 저장되고, 다른 사람은 볼 수 없습니다.";

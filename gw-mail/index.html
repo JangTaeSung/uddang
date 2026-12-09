@@ -11,9 +11,10 @@
   <div class="app">
     <header class="top">
       <div class="brand">
-        <p class="eyebrow">로컬 보관</p>
+        <p class="eyebrow" id="storage-label">로컬 보관</p>
         <h1>그룹웨어 메일함</h1>
-        <p class="lede">그룹웨어에서 받은 .eml을 올려 두고, 처리와 회신 여부를 직접 표시합니다. 메일과 표시는 이 브라우저에만 남습니다.</p>
+        <p class="lede" id="storage-lede">그룹웨어에서 받은 .eml을 올려 두고, 처리와 회신 여부를 직접 표시합니다. 메일과 표시는 이 브라우저에만 남습니다.</p>
+        <button type="button" id="account-storage" class="account-button">계정 보관으로 전환</button>
         <p id="status" class="status" role="status" aria-live="polite"></p>
       </div>
       <div id="dropzone" class="dropzone">
