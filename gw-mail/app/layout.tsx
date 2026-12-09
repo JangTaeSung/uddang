@@ -1,8 +1,6 @@
 import type { ReactNode } from "react";
 import Script from "next/script";
-import "../public/css/styles.css";
-
-export const dynamic = "force-static";
+import "./globals.css";
 
 export const metadata = {
   title: "그룹웨어 메일함",
