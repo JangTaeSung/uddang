@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { sql } from "./db";
 import type { PublicMail } from "./types";
+import { parseWhen } from "./when";
 
 const BATCH_LIMIT = 20;
 
@@ -65,7 +66,8 @@ export async function insertMails(
 ): Promise<{ added: PublicMail[]; duplicates: number }> {
   const added: PublicMail[] = [];
   let duplicates = 0;
-  for (const mail of mails) {
+  for (const source of mails) {
+    const mail = withWhen(source);
     const preview = makePreview(mail.body);
     const key = contentKey(mail);
     const rows = await sql<MailRow>(
@@ -162,9 +164,20 @@ function clip(value: unknown): string {
   return value.replace(/\u0000/g, "").trim();
 }
 
+function withWhen(mail: IncomingMail): IncomingMail {
+  const when = parseWhen(mail.dateRaw || mail.date || "");
+  return {
+    ...mail,
+    date: when.date ?? mail.date,
+    dateRaw: mail.dateRaw || when.dateRaw,
+    to: mail.to || "",
+    cc: mail.cc || "",
+  };
+}
+
 function contentKey(mail: IncomingMail): string {
   const subject = mail.subject.replace(/\s+/g, " ").trim();
-  const when = (mail.dateRaw || mail.date || "").trim();
+  const when = (mail.date || mail.dateRaw || "").trim();
   const sender = (mail.fromEmail || mail.fromName).trim().toLowerCase();
   return createHash("sha256").update([subject, when, sender].join("\u0001")).digest("hex");
 }

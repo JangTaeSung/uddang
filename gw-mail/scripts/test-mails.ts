@@ -3,6 +3,7 @@ import { GET as listMailsRoute, POST as saveMailsRoute } from "../api/mails";
 import { DELETE as deleteMailRoute } from "../api/mails/[id]";
 import { handleMail } from "../src/lib/mail-http";
 import { insertMails, listMails, removeMail, setFlags } from "../src/lib/mails";
+import { parseWhen } from "../src/lib/when";
 
 async function main() {
 const sample = {
@@ -50,6 +51,22 @@ assert.equal(again.duplicates, 1);
 const sameHeaders = await insertMails("user-a", "production", [{ ...sample, body: "본문만 다른 같은 메일" }]);
 assert.equal(sameHeaders.added.length, 0);
 assert.equal(sameHeaders.duplicates, 1);
+
+assert.equal(parseWhen("2026-12-09 11:10").date, "2026-12-09T02:10:00.000Z");
+assert.equal(parseWhen("2026-12-09 오전 11:10").date, "2026-12-09T02:10:00.000Z");
+assert.equal(parseWhen("2026-12-08 오후 2:24:59").date, "2026-12-08T05:24:59.000Z");
+assert.equal(parseWhen("Tuesday, December 8, 2026 2:28 PM").date, "2026-12-08T05:28:00.000Z");
+assert.equal(parseWhen("Tue, 09 Dec 2026 11:10:00 +0900").date, "2026-12-09T02:10:00.000Z");
+const corrected = await insertMails("user-clock", "production", [{
+  ...sample,
+  subject: "시각 보정",
+  fromEmail: "clock@example.com",
+  date: "2026-12-09T11:10:00.000Z",
+  dateRaw: "2026-12-09 11:10",
+}]);
+assert.equal(corrected.added.length, 1);
+assert.equal(corrected.added[0].date, "2026-12-09T02:10:00.000Z");
+assert.equal(corrected.added[0].dateRaw, "2026-12-09 11:10");
 
 const addedB = await insertMails("user-b", "production", [sample]);
 assert.equal(addedB.added.length, 1);

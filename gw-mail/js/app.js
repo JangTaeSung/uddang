@@ -516,7 +516,7 @@ window.GwMailBoot = function () {
 
   function fingerprintOf(mail) {
     var subject = String(mail.subject || "").replace(/\s+/g, " ").trim();
-    var when = mail.dateRaw || mail.date || "";
+    var when = mail.date || mail.dateRaw || "";
     var sender = String(mail.fromEmail || mail.fromName || "").trim().toLowerCase();
     return [subject, when, sender].join("\u0001");
   }
@@ -598,6 +598,7 @@ window.GwMailBoot = function () {
   }
 
   function sortTime(mail) {
+    if (window.GwWhen) return window.GwWhen.sortWhen(mail);
     var ms = Date.parse(mail.date || "");
     return Number.isNaN(ms) ? mail.addedAt || 0 : ms;
   }
@@ -616,11 +617,33 @@ window.GwMailBoot = function () {
   }
 
   function formatDate(mail) {
+    if (window.GwWhen) return window.GwWhen.formatWhen(mail);
     if (mail.date) {
       var ms = Date.parse(mail.date);
       if (!Number.isNaN(ms)) return dateFormat.format(new Date(ms));
     }
     return mail.dateRaw || "날짜 없음";
+  }
+
+  function ccList(value) {
+    var text = String(value || "").trim();
+    if (!text) return "";
+    var parts = [];
+    var current = "";
+    var depth = 0;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (ch === "<") depth += 1;
+      else if (ch === ">" && depth) depth -= 1;
+      if (ch === "," && depth === 0) {
+        if (current.trim()) parts.push(current.trim());
+        current = "";
+        continue;
+      }
+      current += ch;
+    }
+    if (current.trim()) parts.push(current.trim());
+    return parts.join("\n");
   }
 
   function render() {
@@ -742,8 +765,8 @@ window.GwMailBoot = function () {
     var meta = document.createElement("div");
     meta.className = "meta";
     meta.appendChild(metaLine("보낸 사람", senderText(mail)));
+    meta.appendChild(metaLine("참조", ccList(mail.cc)));
     if (mail.to) meta.appendChild(metaLine("수신", mail.to));
-    if (mail.cc) meta.appendChild(metaLine("참조", mail.cc));
     meta.appendChild(metaLine("날짜", formatDate(mail)));
     if (mail.filename) meta.appendChild(metaLine("파일", mail.filename));
     head.appendChild(meta);
@@ -799,7 +822,8 @@ window.GwMailBoot = function () {
   function metaLine(label, value) {
     var line = el("p", "meta-line", "");
     line.appendChild(el("span", "k", label));
-    line.appendChild(el("span", "v", value));
+    var shown = el("span", label === "참조" ? "v is-list" : "v", value || "");
+    line.appendChild(shown);
     return line;
   }
 

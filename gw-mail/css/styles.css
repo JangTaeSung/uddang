@@ -45,10 +45,10 @@ button:focus-visible, .file-input:focus-visible + .file-button, label.file-butto
 }
 
 .top {
-  display: grid;
-  grid-template-columns: minmax(280px, 1fr) minmax(300px, 440px);
-  gap: 28px;
-  align-items: end;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  align-items: stretch;
   padding: 28px 32px 22px;
 }
 
@@ -111,13 +111,18 @@ h1 {
 .status.is-warn { color: var(--danger); }
 
 .intake {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: stretch;
   min-width: 0;
 }
 
 .paste {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 220px;
   background: var(--sheet);
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -134,7 +139,8 @@ h1 {
 .paste textarea {
   display: block;
   width: 100%;
-  min-height: 132px;
+  flex: 1 1 auto;
+  min-height: 120px;
   margin: 8px 0 10px;
   padding: 10px 12px;
   border: 1px solid var(--line);
@@ -158,6 +164,10 @@ h1 {
 .paste-save:disabled { opacity: 0.6; cursor: progress; }
 
 .dropzone {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 220px;
   background: var(--sheet);
   border: 1.5px dashed #c9beae;
   border-radius: 16px;
@@ -181,6 +191,8 @@ h1 {
   color: var(--muted);
   font-size: 13px;
 }
+
+.dropzone .file-button { margin-top: auto; align-self: flex-start; }
 
 .file-button {
   display: inline-flex;
@@ -427,6 +439,7 @@ h1 {
 }
 
 .v { overflow-wrap: anywhere; }
+.v.is-list { white-space: pre-line; }
 
 .reader-head h2:focus { outline: none; }
 
@@ -533,7 +546,9 @@ h1 {
 
 @media (max-width: 860px) {
   html, body, .app { height: auto; min-height: 100%; }
-  .top, .workspace { grid-template-columns: 1fr; padding-left: 16px; padding-right: 16px; }
+  .top, .workspace { padding-left: 16px; padding-right: 16px; }
+  .workspace { grid-template-columns: 1fr; }
+  .intake { grid-template-columns: 1fr; }
   .workspace { padding-bottom: 16px; }
   .mail-list { max-height: 480px; }
   .text-button.danger { margin-left: 0; }

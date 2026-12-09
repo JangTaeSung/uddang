@@ -106,7 +106,7 @@
       subject: subject || "(제목 없음)",
       fromName: from.name || "보낸 사람 없음",
       fromEmail: from.email,
-      date: isoSeoul(when),
+      date: clock(when),
       dateRaw: when,
       to: to,
       cc: cc,
@@ -114,35 +114,9 @@
     };
   }
 
-  function isoSeoul(raw) {
-    var text = String(raw || "").trim();
-    if (!text) return null;
-    var korean = text.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2})/);
-    if (korean) {
-      return new Date(korean[1] + "-" + korean[2] + "-" + korean[3] + "T" + pad(korean[4]) + ":" + korean[5] + ":00+09:00").toISOString();
-    }
-    var months = {
-      january: 0, february: 1, march: 2, april: 3, may: 4, june: 5,
-      july: 6, august: 7, september: 8, october: 9, november: 10, december: 11,
-    };
-    var english = text.match(/([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})\s+(\d{1,2}):(\d{2})\s*(AM|PM)/i);
-    if (english && months[english[1].toLowerCase()] !== undefined) {
-      var hour = parseInt(english[4], 10) % 12;
-      if (english[6].toUpperCase() === "PM") hour += 12;
-      return new Date(Date.UTC(
-        parseInt(english[3], 10),
-        months[english[1].toLowerCase()],
-        parseInt(english[2], 10),
-        hour - 9,
-        parseInt(english[5], 10),
-      )).toISOString();
-    }
-    var parsed = Date.parse(text);
-    return Number.isNaN(parsed) ? null : new Date(parsed).toISOString();
-  }
-
-  function pad(value) {
-    return value.length === 1 ? "0" + value : value;
+  function clock(raw) {
+    if (root.GwWhen) return root.GwWhen.parseWhen(raw).date;
+    return null;
   }
 
   root.GwPaste = { parsePaste: parsePaste };

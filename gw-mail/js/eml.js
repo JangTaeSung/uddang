@@ -313,6 +313,7 @@
   }
 
   function parseDate(raw) {
+    if (typeof globalThis !== "undefined" && globalThis.GwWhen) return globalThis.GwWhen.parseWhen(raw);
     var value = cleanHeaderLine(raw);
     if (!value) return { date: null, dateRaw: "" };
     var stripped = value.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
@@ -510,6 +511,7 @@
       fromEmail: "",
       date: null,
       dateRaw: "",
+      cc: "",
       body: "",
     };
   }
@@ -531,12 +533,14 @@
         decodeHeaderWords(headers.get("from") || headers.get("sender") || "")
       );
       var date = parseDate(decodeHeaderWords(headers.get("date") || ""));
+      var cc = cleanHeaderLine(decodeHeaderWords(headers.get("cc") || ""));
       return {
         subject: subject,
         fromName: from.name,
         fromEmail: from.email,
         date: date.date,
         dateRaw: date.dateRaw,
+        cc: cc,
         body: chooseText(acc),
       };
     } catch (err) {
