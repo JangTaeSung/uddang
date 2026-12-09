@@ -5,15 +5,8 @@ import next from "next";
 const port = Number(process.env.PORT || 3000);
 const app = next({ dev: false, hostname: "0.0.0.0", port });
 const handle = app.getRequestHandler();
-const home = await readFile(new URL("./index.html", import.meta.url));
 
 await app.prepare();
 createServer((req, res) => {
-  const path = (req.url || "/").split("?")[0];
-  if (req.method === "GET" && (path === "/" || path === "/index.html")) {
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    res.end(home);
-    return;
-  }
   handle(req, res);
 }).listen(port, "0.0.0.0");
