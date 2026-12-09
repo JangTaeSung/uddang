@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { GET } from "../app/api/mails/route";
+import { GET, POST } from "../app/api/mails/route";
 import { insertMails, listMails, removeMail, setFlags } from "../src/lib/mails";
 
 async function main() {
@@ -15,8 +15,24 @@ const sample = {
 
 const browser = await GET(new Request("http://127.0.0.1/api/mails"));
 assert.equal(browser.status, 200);
-assert.deepEqual(await browser.json(), { storage: "browser" });
 assert.equal(browser.headers.get("cache-control"), "private, no-store");
+const empty = await browser.json();
+assert.equal(empty.storage, "server");
+assert.deepEqual(empty.mails, []);
+
+const posted = await POST(new Request("http://127.0.0.1/api/mails", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ mails: [sample] }),
+}));
+assert.equal(posted.status, 200);
+const saved = await posted.json();
+assert.equal(saved.storage, "server");
+assert.equal(saved.added.length, 1);
+assert.equal(saved.added[0].subject, "주간 회의");
+const mine = await listMails("user:dev", "production");
+assert.equal(mine.length, 1);
+assert.equal(mine[0].id, saved.added[0].id);
 
 const addedA = await insertMails("user-a", "production", [sample]);
 assert.equal(addedA.added.length, 1);
@@ -63,6 +79,12 @@ assert.equal(removed, true);
 assert.equal((await listMails("user-a", "production")).length, 0);
 assert.equal((await listMails("user-b", "production")).length, 1);
 assert.equal((await listMails("user-a", "preview")).length, 1);
+const againList = await GET(new Request("http://127.0.0.1/api/mails"));
+const visible = await againList.json();
+assert.equal(visible.storage, "server");
+assert.equal(visible.mails.length, 1);
+assert.equal(visible.mails[0].subject, "주간 회의");
+assert.equal(visible.mails.some((mail: { id: string }) => mail.id === listB[0].id), false);
 
 console.log("mail storage checks passed");
 }

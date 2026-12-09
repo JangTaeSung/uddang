@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Script from "next/script";
+import "../public/css/styles.css";
 
 export const metadata = {
   title: "그룹웨어 메일함",
@@ -10,10 +11,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ko">
       <body>
-        <link rel="stylesheet" href="/css/styles.css" />
         {children}
-        <Script src="/js/eml.js" strategy="beforeInteractive" />
-        <Script src="/js/app.js" strategy="beforeInteractive" />
+        <Script src="/js/eml.js" strategy="afterInteractive" />
+        <Script src="/js/app.js" strategy="afterInteractive" />
       </body>
     </html>
   );

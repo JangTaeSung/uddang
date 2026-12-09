@@ -1,12 +1,12 @@
 window.GwMailBoot = function () {
   "use strict";
-  if (window.__gwMailStarted) return;
-
-  var STORAGE_KEY = "gw-mail.inbox.v1";
+  if (window.__gwMailStarted) {
+    if (typeof window.__gwMailRefresh === "function") window.__gwMailRefresh();
+    return;
+  }
+  window.__gwMailStarted = true;
   var dropzone = document.querySelector("#dropzone");
   var fileInput = document.querySelector("#file");
-  if (!dropzone || !fileInput) return;
-  window.__gwMailStarted = true;
   var listEl = document.querySelector("#list");
   var readerEl = document.querySelector("#reader");
   var statusEl = document.querySelector("#status");
@@ -26,7 +26,7 @@ window.GwMailBoot = function () {
   var filterButtons = Array.prototype.slice.call(document.querySelectorAll("[data-filter]"));
 
   var mails = [];
-  var storageMode = "browser";
+  var storageMode = "loading";
   var ready = false;
   var queuedFiles = [];
   var filter = "all";
@@ -45,46 +45,75 @@ window.GwMailBoot = function () {
     hour12: false,
   });
 
-  filterButtons.forEach(function (button) {
-    button.addEventListener("click", function () {
-      filter = button.getAttribute("data-filter") || "all";
-      render();
-    });
+  function refreshNodes() {
+    dropzone = document.querySelector("#dropzone");
+    fileInput = document.querySelector("#file");
+    listEl = document.querySelector("#list");
+    readerEl = document.querySelector("#reader");
+    statusEl = document.querySelector("#status");
+    filterButtons = Array.prototype.slice.call(document.querySelectorAll("[data-filter]"));
+    var bar = document.querySelector("#upload-bar");
+    if (!bar && statusEl) {
+      bar = document.createElement("div");
+      bar.id = "upload-bar";
+      bar.className = "upload-bar";
+      bar.hidden = true;
+      bar.setAttribute("role", "progressbar");
+      bar.setAttribute("aria-valuemin", "0");
+      bar.setAttribute("aria-valuemax", "100");
+      var fill = document.createElement("span");
+      bar.appendChild(fill);
+      statusEl.insertAdjacentElement("afterend", bar);
+    }
+    if (bar) uploadBar = bar;
+  }
+  window.__gwMailRefresh = function () {
+    refreshNodes();
+    render();
+  };
+
+  document.addEventListener("change", function (event) {
+    var target = event.target;
+    if (!target || target.id !== "file") return;
+    void ingest(target.files);
+    target.value = "";
   });
 
-  fileInput.addEventListener("change", function () {
-    void ingest(fileInput.files);
-    fileInput.value = "";
+  document.addEventListener("click", function (event) {
+    var target = event.target;
+    if (!target || !target.closest) return;
+    var filterButton = target.closest("[data-filter]");
+    if (filterButton) {
+      filter = filterButton.getAttribute("data-filter") || "all";
+      render();
+      return;
+    }
+    refreshNodes();
+    if (listEl && listEl.contains(target)) onListClick(event);
+    else if (readerEl && readerEl.contains(target)) onReaderClick(event);
   });
 
   window.addEventListener("dragover", function (event) {
     if (!hasFiles(event)) return;
     event.preventDefault();
-    dropzone.classList.add("is-drag");
+    var zone = document.querySelector("#dropzone");
+    if (zone) zone.classList.add("is-drag");
   });
 
   window.addEventListener("drop", function (event) {
     if (!hasFiles(event)) return;
     event.preventDefault();
-    dropzone.classList.remove("is-drag");
+    var zone = document.querySelector("#dropzone");
+    if (zone) zone.classList.remove("is-drag");
     void ingest(event.dataTransfer.files);
   });
 
   window.addEventListener("dragend", function () {
-    dropzone.classList.remove("is-drag");
+    var zone = document.querySelector("#dropzone");
+    if (zone) zone.classList.remove("is-drag");
   });
 
-  window.addEventListener("storage", function (event) {
-    if (storageMode !== "browser" || event.key !== STORAGE_KEY) return;
-    mails = load();
-    if (selectedId && !mails.some(function (mail) { return mail.id === selectedId; })) {
-      selectedId = null;
-    }
-    pendingDeleteId = null;
-    render();
-  });
-
-  listEl.addEventListener("click", function (event) {
+  function onListClick(event) {
     var target = event.target;
     if (!target || !target.closest) return;
     var del = target.closest("[data-action='ask-delete']");
@@ -102,9 +131,9 @@ window.GwMailBoot = function () {
       focusReader = true;
       render();
     }
-  });
+  }
 
-  readerEl.addEventListener("click", function (event) {
+  function onReaderClick(event) {
     var target = event.target;
     if (!target || !target.closest) return;
     var button = target.closest("[data-action]");
@@ -131,7 +160,7 @@ window.GwMailBoot = function () {
       return;
     }
     if (action === "confirm-delete") void removeMail(selectedId);
-  });
+  }
 
   void boot();
 
@@ -139,16 +168,10 @@ window.GwMailBoot = function () {
     render();
     var detected = await detectStorage();
     storageMode = detected.mode;
-    if (detected.mode === "server") {
-      mails = (detected.mails || []).map(fromServer);
-    } else if (detected.mode === "browser") {
-      mails = load();
-    } else {
-      mails = [];
-      statusText = "로그인이 필요합니다. 메일은 로그인한 계정에만 저장됩니다.";
-    }
+    mails = detected.mode === "server" ? (detected.mails || []).map(fromServer) : [];
+    statusText = detected.mode === "server" ? "" : detected.reason;
+    try { localStorage.removeItem("gw-mail.inbox.v1"); } catch (err) { /* 예전 브라우저 보관은 더 이상 쓰지 않습니다. */ }
     applyStorageCopy();
-    if (detected.mode !== "locked") statusText = "";
     ready = true;
     document.documentElement.dataset.gwReady = storageMode;
     render();
@@ -159,58 +182,18 @@ window.GwMailBoot = function () {
     }
   }
 
-  var accountButton = document.querySelector("#account-storage");
-  if (!accountButton) {
-    var brand = document.querySelector(".brand");
-    if (brand) {
-      accountButton = document.createElement("button");
-      accountButton.type = "button";
-      accountButton.id = "account-storage";
-      accountButton.className = "account-button";
-      accountButton.textContent = "계정 보관으로 전환";
-      var lede = document.querySelector("#storage-lede") || document.querySelector(".lede");
-      if (lede) lede.insertAdjacentElement("afterend", accountButton);
-      else brand.appendChild(accountButton);
-    }
-  }
-  if (accountButton) {
-    accountButton.addEventListener("click", function () { void connectAccount(); });
-  }
-
-  async function connectAccount() {
-    statusText = "계정 보관에 연결하는 중입니다.";
-    renderStatus();
-    var detected = await detectStorage();
-    if (detected.mode !== "server") {
-      storageMode = "browser";
-      statusText = detected.reason || "계정 보관에 연결하지 못했습니다.";
-      applyStorageCopy();
-      render();
-      return;
-    }
-    storageMode = "server";
-    mails = (detected.mails || []).map(fromServer);
-    statusText = "계정 보관에 연결했습니다.";
-    applyStorageCopy();
-    render();
-  }
-
   async function detectStorage() {
     try {
       var res = await fetch("/api/mails", { cache: "no-store", headers: { accept: "application/json" } });
-      if (res.status === 401) return { mode: "locked", mails: [], reason: "로그인이 확인되지 않아 계정 보관에 연결하지 못했습니다." };
-      if (res.status === 404) return { mode: "browser", mails: [], reason: "메일 저장 주소가 없어 계정 보관에 연결하지 못했습니다." };
-      if (!res.ok) return { mode: "browser", mails: [], reason: "서버가 " + res.status + "으로 응답해 계정 보관에 연결하지 못했습니다." };
+      if (res.status === 401) return { mode: "locked", mails: [], reason: "로그인이 필요합니다. 메일은 로그인한 계정의 데이터베이스에만 저장됩니다." };
+      if (!res.ok) return { mode: "error", mails: [], reason: "데이터베이스에서 메일을 불러오지 못했습니다." };
       var data = await res.json();
       if (data && data.storage === "server" && Array.isArray(data.mails)) {
         return { mode: "server", mails: data.mails, reason: "" };
       }
-      if (data && data.storage === "browser") {
-        return { mode: "browser", mails: [], reason: "이 화면의 서버에 데이터베이스가 연결되어 있지 않습니다." };
-      }
-      return { mode: "browser", mails: [], reason: "서버 응답에 계정 보관 목록이 없습니다." };
+      return { mode: "error", mails: [], reason: "데이터베이스 응답을 읽지 못했습니다." };
     } catch (err) {
-      return { mode: "browser", mails: [], reason: "서버에 닿지 않아 계정 보관에 연결하지 못했습니다." };
+      return { mode: "error", mails: [], reason: "데이터베이스에 연결하지 못했습니다." };
     }
   }
 
@@ -218,19 +201,18 @@ window.GwMailBoot = function () {
     var label = document.querySelector("#storage-label");
     var lede = document.querySelector("#storage-lede");
     if (!label || !lede) return;
-    if (accountButton) accountButton.hidden = storageMode === "server";
-    if (storageMode === "server") {
-      label.textContent = "계정 보관";
-      lede.textContent = "그룹웨어에서 받은 .eml을 올려 두고, 처리와 회신 여부를 직접 표시합니다. 메일과 표시는 로그인한 계정에만 저장되고, 다른 사람은 볼 수 없습니다.";
-      return;
-    }
     if (storageMode === "locked") {
       label.textContent = "로그인 필요";
-      lede.textContent = "메일은 로그인한 계정에만 저장됩니다. 이 브라우저에는 남기지 않습니다.";
+      lede.textContent = "메일은 로그인한 계정의 데이터베이스에만 저장됩니다. 다른 사람은 볼 수 없습니다.";
       return;
     }
-    label.textContent = "이 브라우저에만";
-    lede.textContent = "그룹웨어에서 받은 .eml을 올려 두고, 처리와 회신 여부를 직접 표시합니다. 메일과 표시는 이 브라우저에만 남습니다.";
+    if (storageMode === "error") {
+      label.textContent = "계정 보관";
+      lede.textContent = "메일은 로그인한 계정의 데이터베이스에만 저장됩니다. 지금은 목록을 불러오지 못했습니다.";
+      return;
+    }
+    label.textContent = "계정 보관";
+    lede.textContent = "그룹웨어에서 받은 .eml을 올려 두고, 처리와 회신 여부를 직접 표시합니다. 메일과 표시는 로그인한 계정의 데이터베이스에만 저장되고, 다른 사람은 볼 수 없습니다.";
   }
 
   function hasFiles(event) {
@@ -251,8 +233,10 @@ window.GwMailBoot = function () {
       queuedFiles = queuedFiles.concat(files);
       return;
     }
-    if (storageMode === "locked") {
-      statusText = "로그인이 필요합니다. 메일은 로그인한 계정에만 저장됩니다.";
+    if (storageMode !== "server") {
+      statusText = storageMode === "locked"
+        ? "로그인이 필요합니다. 메일은 로그인한 계정의 데이터베이스에만 저장됩니다."
+        : "데이터베이스에 연결되지 않아 메일을 저장하지 못했습니다.";
       render();
       return;
     }
@@ -295,21 +279,14 @@ window.GwMailBoot = function () {
       setProgress(i + 1, files.length);
     }
 
-    if (added.length && storageMode === "server") {
+    if (added.length) {
       var saved = await apiSend("/api/mails", {
         method: "POST",
         body: JSON.stringify({ mails: added.map(toPayload) }),
       });
       if (!saved.ok || !saved.data || saved.data.storage !== "server") {
-        mails = mails.concat(added);
-        var fallback = added.slice().sort(function (a, b) { return sortTime(b) - sortTime(a); })[0];
-        selectedId = fallback.id;
-        pendingDeleteId = null;
-        focusReader = true;
-        persist();
-        statusText = saved.status === 413
-          ? "메일이 너무 커서 서버에는 남기지 못하고 이 브라우저에만 두었습니다."
-          : "서버에 저장하지 못해 이 브라우저에만 두었습니다.";
+        statusText = "데이터베이스에 저장하지 못했습니다.";
+        setProgress(0, 0);
         render();
         return;
       }
@@ -324,25 +301,10 @@ window.GwMailBoot = function () {
         pendingDeleteId = null;
         focusReader = true;
       }
-    } else if (added.length) {
-      mails = mails.concat(added);
-      var newest = added.slice().sort(function (a, b) { return sortTime(b) - sortTime(a); })[0];
-      selectedId = newest.id;
-      pendingDeleteId = null;
-      focusReader = true;
-      if (!persist()) {
-        var addedIds = {};
-        added.forEach(function (mail) { addedIds[mail.id] = true; });
-        mails = mails.filter(function (mail) { return !addedIds[mail.id]; });
-        selectedId = null;
-        statusText = "저장 공간이 부족해 메일을 보관하지 못했습니다.";
-        render();
-        return;
-      }
     }
 
     var bits = [];
-    var brought = storageMode === "server" ? created.length : added.length;
+    var brought = created.length;
     if (brought) bits.push(brought + "통을 가져왔습니다.");
     if (dupes) bits.push(dupes + "통은 이미 있습니다.");
     if (failedNames.length) bits.push("읽지 못함: " + failedNames.join(", ") + ".");
@@ -456,22 +418,14 @@ window.GwMailBoot = function () {
     if (!mail) return;
     var previous = Object.assign({}, mail);
     Object.assign(mail, patch);
-    if (storageMode === "server") {
-      render();
-      var saved = await apiSend("/api/mails/" + encodeURIComponent(id), {
-        method: "PATCH",
-        body: JSON.stringify({ handled: !!mail.handled, replied: !!mail.replied }),
-      });
-      if (!saved.ok) {
-        Object.assign(mail, previous);
-        statusText = "서버에 표시를 저장하지 못했습니다.";
-      }
-      render();
-      return;
-    }
-    if (!persist()) {
+    render();
+    var saved = await apiSend("/api/mails/" + encodeURIComponent(id), {
+      method: "PATCH",
+      body: JSON.stringify({ handled: !!mail.handled, replied: !!mail.replied }),
+    });
+    if (!saved.ok) {
       Object.assign(mail, previous);
-      statusText = "저장 공간이 부족해 표시를 바꾸지 못했습니다.";
+      statusText = "데이터베이스에 표시를 저장하지 못했습니다.";
     }
     render();
   }
@@ -483,42 +437,17 @@ window.GwMailBoot = function () {
     }
     if (index < 0) return;
     var removed = mails.splice(index, 1)[0];
-    if (storageMode === "server") {
-      var saved = await apiSend("/api/mails/" + encodeURIComponent(id), { method: "DELETE" });
-      if (!saved.ok) {
-        mails.splice(index, 0, removed);
-        statusText = "서버에서 삭제하지 못했습니다.";
-        render();
-        return;
-      }
-    } else if (!persist()) {
+    var saved = await apiSend("/api/mails/" + encodeURIComponent(id), { method: "DELETE" });
+    if (!saved.ok) {
       mails.splice(index, 0, removed);
-      statusText = "저장 공간이 부족해 삭제하지 못했습니다.";
+      statusText = "데이터베이스에서 삭제하지 못했습니다.";
       render();
       return;
     }
     if (selectedId === id) selectedId = null;
     pendingDeleteId = null;
-    statusText = storageMode === "server"
-      ? "메일을 목록에서 삭제했습니다. 이 계정의 보관만 지웠습니다."
-      : "메일을 목록에서 삭제했습니다. 이 브라우저 보관만 지웠습니다.";
+    statusText = "메일을 목록에서 삭제했습니다. 이 계정의 데이터베이스 보관만 지웠습니다.";
     render();
-  }
-
-  function load() {
-    try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return [];
-      var data = JSON.parse(raw);
-      if (!data || !Array.isArray(data.mails)) return [];
-      return data.mails.filter(isStoredMail).map(normalizeStored);
-    } catch (err) {
-      return [];
-    }
-  }
-
-  function isStoredMail(value) {
-    return !!(value && typeof value.id === "string" && typeof value.subject === "string" && typeof value.body === "string");
   }
 
   function normalizeStored(mail) {
@@ -538,16 +467,6 @@ window.GwMailBoot = function () {
       replied: !!mail.replied,
       addedAt: typeof mail.addedAt === "number" ? mail.addedAt : 0,
     };
-  }
-
-  function persist() {
-    if (storageMode !== "browser") return true;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mails: mails }));
-      return true;
-    } catch (err) {
-      return false;
-    }
   }
 
   function matches(mail) {
@@ -584,6 +503,8 @@ window.GwMailBoot = function () {
   }
 
   function render() {
+    refreshNodes();
+    if (!listEl || !readerEl || !statusEl) return;
     renderFilters();
     renderList();
     renderReader();
@@ -719,9 +640,7 @@ window.GwMailBoot = function () {
     if (pendingDeleteId === mail.id) {
       var confirm = document.createElement("div");
       confirm.className = "confirm";
-      var confirmCopy = storageMode === "server"
-        ? "이 메일을 목록에서 삭제할까요? 이 계정의 보관만 지워지고, 올린 파일은 그대로입니다."
-        : "이 메일을 목록에서 삭제할까요? 이 브라우저 보관만 지워지고, 올린 파일은 그대로입니다.";
+      var confirmCopy = "이 메일을 목록에서 삭제할까요? 이 계정의 데이터베이스 보관만 지워지고, 올린 파일은 그대로입니다.";
       confirm.appendChild(el("p", "", confirmCopy));
       var row = document.createElement("div");
       row.className = "confirm-actions";

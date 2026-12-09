@@ -1,4 +1,3 @@
-import { databaseUrl } from "../../../../src/lib/db";
 import { json, viewer } from "../../../../src/lib/gate";
 import { removeMail, setFlags } from "../../../../src/lib/mails";
 
@@ -8,7 +7,6 @@ export const dynamic = "force-dynamic";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
-  if (!databaseUrl) return json({ storage: "browser" }, 409);
   const who = await viewer(request);
   if (who instanceof Response) return who;
   const { id } = await context.params;
@@ -34,7 +32,6 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 }
 
 export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
-  if (!databaseUrl) return json({ storage: "browser" }, 409);
   const who = await viewer(request);
   if (who instanceof Response) return who;
   const { id } = await context.params;

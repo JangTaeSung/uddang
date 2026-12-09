@@ -13,13 +13,16 @@ export default function Boot() {
     let stopped = false;
     const start = () => {
       if (stopped) return;
-      if (typeof window.GwMailBoot === "function") {
-        window.GwMailBoot();
+      if (typeof window.GwMailBoot !== "function" || !document.querySelector("#file")) {
+        window.setTimeout(start, 20);
         return;
       }
-      window.setTimeout(start, 20);
+      window.GwMailBoot();
+      window.setTimeout(() => {
+        if (!stopped) window.GwMailBoot?.();
+      }, 0);
     };
-    start();
+    window.setTimeout(start, 0);
     return () => {
       stopped = true;
     };
