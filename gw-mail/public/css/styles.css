@@ -74,6 +74,23 @@ h1 {
   color: var(--muted);
 }
 
+.upload-bar {
+  height: 6px;
+  margin-top: 10px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.upload-bar[hidden] { display: none; }
+.upload-bar > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--pine);
+  transition: width 0.15s ease;
+}
+.status.is-error { color: var(--danger); }
+
 .status {
   min-height: 1.4em;
   margin: 10px 0 0;

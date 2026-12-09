@@ -12,6 +12,19 @@ window.GwMailBoot = function () {
   var listEl = document.querySelector("#list");
   var readerEl = document.querySelector("#reader");
   var statusEl = document.querySelector("#status");
+  var uploadBar = document.querySelector("#upload-bar");
+  if (!uploadBar && statusEl) {
+    uploadBar = document.createElement("div");
+    uploadBar.id = "upload-bar";
+    uploadBar.className = "upload-bar";
+    uploadBar.hidden = true;
+    uploadBar.setAttribute("role", "progressbar");
+    uploadBar.setAttribute("aria-valuemin", "0");
+    uploadBar.setAttribute("aria-valuemax", "100");
+    var uploadFill = document.createElement("span");
+    uploadBar.appendChild(uploadFill);
+    statusEl.insertAdjacentElement("afterend", uploadBar);
+  }
   var filterButtons = Array.prototype.slice.call(document.querySelectorAll("[data-filter]"));
 
   var mails = [];
@@ -216,6 +229,7 @@ window.GwMailBoot = function () {
     var failedNames = [];
     var rejected = [];
     statusText = "메일을 읽는 중입니다.";
+    setProgress(0, files.length);
     renderStatus();
 
     for (var i = 0; i < files.length; i++) {
@@ -239,6 +253,7 @@ window.GwMailBoot = function () {
       } catch (err) {
         failedNames.push(file.name || "이름 없는 파일");
       }
+      setProgress(i + 1, files.length);
     }
 
     if (added.length && storageMode === "server") {
@@ -294,7 +309,24 @@ window.GwMailBoot = function () {
     if (failedNames.length) bits.push("읽지 못함: " + failedNames.join(", ") + ".");
     if (rejected.length) bits.push("건너뜀: " + rejected.join(", ") + ". eml 파일만 올릴 수 있습니다.");
     statusText = bits.join(" ") || "가져올 메일이 없습니다.";
+    setProgress(0, 0);
     render();
+  }
+
+  function setProgress(done, total) {
+    if (!uploadBar) return;
+    var fill = uploadBar.firstChild;
+    if (!total) {
+      uploadBar.hidden = true;
+      uploadBar.removeAttribute("aria-valuenow");
+      if (fill) fill.style.width = "0";
+      if (statusEl) statusEl.classList.toggle("is-error", /읽지 못함|건너뜀|못 |부족|실패/.test(statusText));
+      return;
+    }
+    var pct = Math.round((done / total) * 100);
+    uploadBar.hidden = false;
+    uploadBar.setAttribute("aria-valuenow", String(pct));
+    if (fill) fill.style.width = pct + "%";
   }
 
   function toPayload(mail) {
