@@ -128,9 +128,7 @@ function parseOne(item: unknown): IncomingMail | null {
   const filename = clip(source.filename, 300);
   const dateRaw = clip(source.dateRaw, 200);
   const body = clip(source.body, BODY_LIMIT);
-  if (subject === null || fromName === null || fromEmail === null || filename === null || dateRaw === null || body === null) {
-    return null;
-  }
+  if (!filename && !subject && !body) return null;
   if (!subject && !fromName && !body) return null;
   let date: string | null = null;
   if (source.date !== null && source.date !== undefined && source.date !== "") {
@@ -150,11 +148,9 @@ function parseOne(item: unknown): IncomingMail | null {
   };
 }
 
-function clip(value: unknown, max: number): string | null {
-  if (typeof value !== "string") return null;
-  const clean = value.replace(/\u0000/g, "");
-  if (clean.length > max) return null;
-  return clean.trim();
+function clip(value: unknown, max: number): string {
+  if (typeof value !== "string") return "";
+  return value.replace(/\u0000/g, "").trim().slice(0, max);
 }
 
 function contentKey(mail: IncomingMail): string {
