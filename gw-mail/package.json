@@ -3,8 +3,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/migrate.mjs && cp -r public .next/standalone/public && cp -r .next/static .next/standalone/.next/static",
-    "start": "node server.mjs",
+    "build": "next build && node scripts/migrate.mjs",
+    "start": "node scripts/migrate.mjs && next start --hostname 0.0.0.0",
     "test:mails": "NODE_ENV=production tsx scripts/test-mails.ts"
   },
   "dependencies": {

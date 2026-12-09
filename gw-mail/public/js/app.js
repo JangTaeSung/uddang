@@ -234,9 +234,16 @@ window.GwMailBoot = function () {
       return;
     }
     if (storageMode !== "server") {
+      var detected = await detectStorage();
+      storageMode = detected.mode;
+      if (detected.mode === "server") mails = (detected.mails || []).map(fromServer);
+      applyStorageCopy();
+      document.documentElement.dataset.gwReady = storageMode;
+    }
+    if (storageMode !== "server") {
       statusText = storageMode === "locked"
         ? "로그인이 필요합니다. 메일은 로그인한 계정의 데이터베이스에만 저장됩니다."
-        : "데이터베이스에 연결되지 않아 메일을 저장하지 못했습니다.";
+        : (detected && detected.reason) || "데이터베이스에 연결되지 않아 메일을 저장하지 못했습니다.";
       render();
       return;
     }
