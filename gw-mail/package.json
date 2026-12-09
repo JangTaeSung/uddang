@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/migrate.mjs",
+    "build": "next build && node scripts/register-routes.mjs && node scripts/migrate.mjs",
     "start": "next start --hostname 0.0.0.0",
     "test:mails": "NODE_ENV=production tsx scripts/test-mails.ts"
   },
