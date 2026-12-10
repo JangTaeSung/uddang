@@ -501,7 +501,7 @@ h1 {
   display: grid;
   grid-template-columns: 5.5em minmax(0, 1fr);
   column-gap: 10px;
-  align-items: baseline;
+  align-items: start;
   margin: 0;
   color: #332e29;
   font-size: 14px;
@@ -513,10 +513,67 @@ h1 {
   color: var(--muted);
   font-size: 12px;
   font-weight: 700;
+  padding-top: 8px;
 }
 
 .v { overflow-wrap: anywhere; }
-.v.is-list { white-space: pre-line; }
+
+.party { min-width: 0; }
+
+.party-closed,
+.party-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  text-align: left;
+  font-weight: 500;
+}
+
+.party-toggle { cursor: pointer; }
+
+.party-first,
+.party-closed {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.party-first { flex: 1; }
+
+.party-more {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.party-caret {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.party-list {
+  margin: 4px 0 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  list-style: none;
+}
+
+.party-list li {
+  overflow-wrap: anywhere;
+}
+
+.party-list li + li { margin-top: 4px; }
 
 .reader-head h2:focus { outline: none; }
 

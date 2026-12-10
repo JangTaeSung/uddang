@@ -715,9 +715,9 @@ window.GwMailBoot = function () {
     return mail.dateRaw || "날짜 없음";
   }
 
-  function ccList(value) {
+  function peopleList(value) {
     var text = String(value || "").trim();
-    if (!text) return "";
+    if (!text) return [];
     var parts = [];
     var current = "";
     var depth = 0;
@@ -725,7 +725,7 @@ window.GwMailBoot = function () {
       var ch = text.charAt(i);
       if (ch === "<") depth += 1;
       else if (ch === ">" && depth) depth -= 1;
-      if (ch === "," && depth === 0) {
+      if ((ch === "," || ch === ";") && depth === 0) {
         if (current.trim()) parts.push(current.trim());
         current = "";
         continue;
@@ -733,7 +733,7 @@ window.GwMailBoot = function () {
       current += ch;
     }
     if (current.trim()) parts.push(current.trim());
-    return parts.join("\n");
+    return parts;
   }
 
   function render() {
@@ -867,8 +867,8 @@ window.GwMailBoot = function () {
     var meta = document.createElement("div");
     meta.className = "meta";
     meta.appendChild(metaLine("보낸 사람", senderText(mail)));
-    meta.appendChild(metaLine("참조", ccList(mail.cc)));
-    if (mail.to) meta.appendChild(metaLine("수신", mail.to));
+    if (mail.to) meta.appendChild(partyLine("수신", mail.to));
+    meta.appendChild(partyLine("참조", mail.cc));
     meta.appendChild(metaLine("날짜", formatDate(mail)));
     if (mail.filename) meta.appendChild(metaLine("파일", mail.filename));
     head.appendChild(meta);
@@ -935,6 +935,55 @@ window.GwMailBoot = function () {
     }
     if (heading) heading.focus({ preventScroll: true });
     if (!narrow && listEl) listEl.scrollTop = listScroll;
+  }
+
+  function partyLine(label, value) {
+    var people = peopleList(value);
+    var line = el("div", "meta-line", "");
+    line.appendChild(el("span", "k", label));
+    var wrap = document.createElement("div");
+    wrap.className = "party";
+    if (people.length <= 1) {
+      wrap.appendChild(el("div", "party-closed", people[0] || ""));
+      line.appendChild(wrap);
+      return line;
+    }
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "party-toggle";
+    button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-label", label + " " + people.length + "명, 목록 열기");
+    var name = document.createElement("span");
+    name.className = "party-first";
+    name.textContent = people[0];
+    var more = document.createElement("span");
+    more.className = "party-more";
+    more.textContent = "+" + (people.length - 1);
+    var caret = document.createElement("span");
+    caret.className = "party-caret";
+    caret.setAttribute("aria-hidden", "true");
+    caret.textContent = "▾";
+    button.appendChild(name);
+    button.appendChild(more);
+    button.appendChild(caret);
+    var list = document.createElement("ul");
+    list.className = "party-list";
+    list.hidden = true;
+    people.forEach(function (person) {
+      list.appendChild(el("li", "", person));
+    });
+    button.addEventListener("click", function () {
+      var open = list.hidden;
+      list.hidden = !open;
+      button.setAttribute("aria-expanded", open ? "true" : "false");
+      button.setAttribute("aria-label", label + " " + people.length + "명, 목록 " + (open ? "닫기" : "열기"));
+      caret.textContent = open ? "▴" : "▾";
+      wrap.classList.toggle("is-open", open);
+    });
+    wrap.appendChild(button);
+    wrap.appendChild(list);
+    line.appendChild(wrap);
+    return line;
   }
 
   function metaLine(label, value) {
