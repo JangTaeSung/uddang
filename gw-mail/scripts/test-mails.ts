@@ -164,6 +164,20 @@ const savedRoute = await saveMailsRoute(new Request("http://127.0.0.1/api/mails"
 }));
 assert.equal(savedRoute.status, 200);
 
+const bulk = Array.from({ length: 201 }, (_, i) => ({
+  ...sample,
+  subject: "대량 " + String(i).padStart(3, "0"),
+  fromEmail: "bulk" + i + "@example.com",
+  date: new Date(Date.UTC(2026, 0, 1, 0, 0, i)).toISOString(),
+  dateRaw: "",
+}));
+const bulkSaved = await insertMails("user-bulk", "production", bulk);
+assert.equal(bulkSaved.added.length, 201);
+const bulkList = await listMails("user-bulk", "production");
+assert.equal(bulkList.length, 201);
+assert.equal(bulkList.some((mail) => mail.subject === "대량 000"), true);
+assert.equal(bulkList.some((mail) => mail.subject === "대량 200"), true);
+
 process.env.CURSOR_APP_ID = "gw-mail";
 const locked = await listMailsRoute(new Request("http://127.0.0.1/api/mails"));
 assert.equal(locked.status, 401);

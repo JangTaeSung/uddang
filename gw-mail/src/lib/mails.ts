@@ -54,7 +54,7 @@ export function parseBatch(payload: unknown): IncomingMail[] | null {
 
 export async function listMails(owner: string, stage: MailStage): Promise<PublicMail[]> {
   const rows = await sql<MailRow>(
-    `select ${COLUMNS} from mails where owner = $1 and stage = $2 order by created_at desc limit 200`,
+    `select ${COLUMNS} from mails where owner = $1 and stage = $2 order by created_at desc`,
     [owner, stage],
   );
   return rows.map(toPublic);
