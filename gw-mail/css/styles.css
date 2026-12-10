@@ -249,10 +249,48 @@ h1 {
   padding: 14px;
 }
 
+.list-tools {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex: none;
+}
+
+.sender-search input {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.sorts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.sort {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  font-weight: 700;
+}
+
+.sort[aria-checked="true"] {
+  background: var(--pine);
+  border-color: var(--pine);
+  color: #fff;
+}
+
 .filters {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+  flex: none;
 }
 
 .filter[data-filter="all"] {
@@ -297,8 +335,10 @@ h1 {
 
 .mail-list {
   margin-top: 12px;
+  flex: 1;
   overflow: auto;
   min-height: 0;
+  overscroll-behavior: contain;
 }
 
 .empty {
@@ -408,6 +448,7 @@ h1 {
 
 .reader {
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 8px 8px 28px;
 }
 
@@ -560,20 +601,27 @@ h1 {
   color: var(--danger);
 }
 
-@media (max-width: 860px) {
-  html, body, .app { height: auto; min-height: 100%; }
-  .top, .workspace { padding-left: 16px; padding-right: 16px; }
-  .top { grid-template-columns: 1fr; gap: 16px; }
-  .workspace { grid-template-columns: 1fr; }
-  .intake { grid-template-columns: 1fr; height: auto; }
-  .workspace { padding-bottom: 16px; }
-  .mail-list { max-height: 480px; }
-  .text-button.danger { margin-left: 0; }
+@media (min-width: 861px) {
+  html, body {
+    height: 100%;
+    overflow: hidden;
+  }
+  .app { height: 100%; overflow: hidden; }
+  .workspace { overflow: hidden; }
+  .list-pane { overflow: hidden; }
 }
 
-@media (max-height: 760px) and (min-width: 861px) {
-  html, body, .app { height: auto; min-height: 100%; }
-  .workspace { min-height: 560px; }
+@media (max-width: 860px) {
+  html, body, .app { height: auto; min-height: 100%; overflow: visible; }
+  .top, .workspace { padding-left: 16px; padding-right: 16px; }
+  .top { grid-template-columns: 1fr; gap: 16px; }
+  .workspace { grid-template-columns: 1fr; overflow: visible; }
+  .intake { grid-template-columns: 1fr; height: auto; }
+  .workspace { padding-bottom: 16px; }
+  .list-pane, .reader { overflow: visible; }
+  .mail-list { overflow: visible; }
+  .reader { scroll-margin-top: 12px; }
+  .text-button.danger { margin-left: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

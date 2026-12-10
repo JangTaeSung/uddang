@@ -30,6 +30,8 @@ window.GwMailBoot = function () {
   var ready = false;
   var queuedFiles = [];
   var filter = "all";
+  var sortOrder = "newest";
+  var senderQuery = "";
   var selectedId = null;
   var pendingDeleteId = null;
   var statusText = "불러오는 중입니다.";
@@ -79,6 +81,13 @@ window.GwMailBoot = function () {
     void savePaste();
   });
 
+  document.addEventListener("input", function (event) {
+    var target = event.target;
+    if (!target || target.id !== "sender-query") return;
+    senderQuery = String(target.value || "");
+    render();
+  });
+
   document.addEventListener("change", function (event) {
     var target = event.target;
     if (!target || target.id !== "file") return;
@@ -92,6 +101,12 @@ window.GwMailBoot = function () {
     var filterButton = target.closest("[data-filter]");
     if (filterButton) {
       filter = filterButton.getAttribute("data-filter") || "all";
+      render();
+      return;
+    }
+    var sortButton = target.closest("[data-sort]");
+    if (sortButton) {
+      sortOrder = sortButton.getAttribute("data-sort") === "oldest" ? "oldest" : "newest";
       render();
       return;
     }
@@ -596,12 +611,29 @@ window.GwMailBoot = function () {
     };
   }
 
-  function matches(mail) {
-    if (filter === "pending") return !mail.handled && !mail.held;
-    if (filter === "handled") return !!mail.handled;
-    if (filter === "replied") return !!mail.replied;
-    if (filter === "held") return !!mail.held;
+  function senderQueryText() {
+    return String(senderQuery || "").trim().toLowerCase();
+  }
+
+  function senderMatches(mail) {
+    var query = senderQueryText();
+    if (!query) return true;
+    var name = String(mail.fromName || "").toLowerCase();
+    var email = String(mail.fromEmail || "").toLowerCase();
+    return name.indexOf(query) !== -1 || email.indexOf(query) !== -1;
+  }
+
+  function statusMatches(mail, status) {
+    var id = status || filter;
+    if (id === "pending") return !mail.handled && !mail.held;
+    if (id === "handled") return !!mail.handled;
+    if (id === "replied") return !!mail.replied;
+    if (id === "held") return !!mail.held;
     return true;
+  }
+
+  function matches(mail) {
+    return senderMatches(mail) && statusMatches(mail);
   }
 
   function sortTime(mail) {
@@ -612,16 +644,15 @@ window.GwMailBoot = function () {
 
   function visibleMails() {
     return mails.filter(matches).sort(function (a, b) {
-      return sortTime(b) - sortTime(a) || (b.addedAt || 0) - (a.addedAt || 0);
+      var delta = sortTime(b) - sortTime(a) || (b.addedAt || 0) - (a.addedAt || 0);
+      return sortOrder === "oldest" ? -delta : delta;
     });
   }
 
   function countFor(id) {
-    if (id === "pending") return mails.filter(function (mail) { return !mail.handled && !mail.held; }).length;
-    if (id === "handled") return mails.filter(function (mail) { return mail.handled; }).length;
-    if (id === "replied") return mails.filter(function (mail) { return mail.replied; }).length;
-    if (id === "held") return mails.filter(function (mail) { return mail.held; }).length;
-    return mails.length;
+    return mails.filter(function (mail) {
+      return senderMatches(mail) && statusMatches(mail, id);
+    }).length;
   }
 
   function formatDate(mail) {
@@ -658,6 +689,7 @@ window.GwMailBoot = function () {
     refreshNodes();
     if (!listEl || !readerEl || !statusEl) return;
     renderFilters();
+    renderSort();
     renderList();
     renderReader();
     renderStatus();
@@ -670,6 +702,13 @@ window.GwMailBoot = function () {
       button.setAttribute("aria-checked", on ? "true" : "false");
       var count = button.querySelector("[data-count]");
       if (count) count.textContent = String(countFor(id));
+    });
+  }
+
+  function renderSort() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-sort]"), function (button) {
+      var on = button.getAttribute("data-sort") === sortOrder;
+      button.setAttribute("aria-checked", on ? "true" : "false");
     });
   }
 
@@ -698,6 +737,7 @@ window.GwMailBoot = function () {
   function emptyCopy() {
     if (storageMode === "locked") return "로그인한 뒤에 메일을 올릴 수 있습니다.";
     if (!mails.length) return "아직 올린 메일이 없습니다. .eml 파일을 놓거나 메일 전문을 붙여넣으세요.";
+    if (senderQueryText() && !mails.some(senderMatches)) return "보낸 사람이 일치하는 메일이 없습니다.";
     if (filter === "pending") return "미처리 메일이 없습니다.";
     if (filter === "handled") return "처리완료 메일이 없습니다.";
     if (filter === "replied") return "회신완료 메일이 없습니다.";
@@ -750,6 +790,7 @@ window.GwMailBoot = function () {
 
   function renderReader() {
     var mail = findMail(selectedId);
+    var readerScroll = readerEl.scrollTop;
     readerEl.replaceChildren();
     if (!mail) {
       var empty = document.createElement("div");
@@ -826,8 +867,23 @@ window.GwMailBoot = function () {
     readerEl.appendChild(body);
     if (focusReader) {
       focusReader = false;
-      heading.focus({ preventScroll: true });
+      revealReader(heading);
+      return;
     }
+    readerEl.scrollTop = readerScroll;
+  }
+
+  function revealReader(heading) {
+    var narrow = window.matchMedia("(max-width: 860px)").matches;
+    var listScroll = listEl ? listEl.scrollTop : 0;
+    if (narrow) {
+      var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      readerEl.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    } else {
+      readerEl.scrollTop = 0;
+    }
+    if (heading) heading.focus({ preventScroll: true });
+    if (!narrow && listEl) listEl.scrollTop = listScroll;
   }
 
   function metaLine(label, value) {
