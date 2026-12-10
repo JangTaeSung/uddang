@@ -32,8 +32,9 @@ export async function handleMail(request: Request, path: string[] | undefined): 
       const result = await insertMails(who.owner, who.stage, mails);
       return json({ storage: "server", added: result.added, duplicates: result.duplicates });
     }
-    if (parts.length === 1 && UUID.test(parts[0])) {
+    if (parts.length === 1) {
       const id = parts[0];
+      if (!UUID.test(id)) return json({ error: "invalid", detail: "메일 id 형식이 아닙니다." }, 400);
       if (request.method === "PATCH") {
         let payload: unknown;
         try {
@@ -52,7 +53,7 @@ export async function handleMail(request: Request, path: string[] | undefined): 
       }
       if (request.method === "DELETE") {
         const removed = await removeMail(who.owner, who.stage, id);
-        if (!removed) return json({ error: "missing" }, 404);
+        if (!removed) return json({ error: "missing", detail: "이 계정의 보관에서 해당 메일을 찾지 못했습니다." }, 404);
         return json({ storage: "server", id });
       }
     }

@@ -132,6 +132,26 @@ assert.equal(visible.mails.length, 1);
 assert.equal(visible.mails[0].subject, "주간 회의");
 assert.equal(visible.mails.some((mail: { id: string }) => mail.id === listB[0].id), false);
 
+const foreignDelete = await handleMail(new Request("http://127.0.0.1/mails/" + listB[0].id, { method: "DELETE" }), [listB[0].id]);
+assert.equal(foreignDelete.status, 404);
+const foreignBody = await foreignDelete.json();
+assert.equal(foreignBody.error, "missing");
+assert.equal(typeof foreignBody.detail, "string");
+assert.equal((await listMails("user-b", "production")).length, 1);
+const badId = await handleMail(new Request("http://127.0.0.1/mails/not-a-uuid", { method: "DELETE" }), ["not-a-uuid"]);
+assert.equal(badId.status, 400);
+const ownId = visible.mails[0].id;
+const ownDelete = await handleMail(new Request("http://127.0.0.1/mails/" + ownId, { method: "DELETE" }), [ownId]);
+assert.equal(ownDelete.status, 200);
+const ownBody = await ownDelete.json();
+assert.equal(ownBody.storage, "server");
+assert.equal(ownBody.id, ownId);
+const afterDelete = await handleMail(new Request("http://127.0.0.1/mails"), []);
+const afterBody = await afterDelete.json();
+assert.equal(afterBody.mails.some((mail: { id: string }) => mail.id === ownId), false);
+const repeatDelete = await handleMail(new Request("http://127.0.0.1/mails/" + ownId, { method: "DELETE" }), [ownId]);
+assert.equal(repeatDelete.status, 404);
+
 const listed = await listMailsRoute(new Request("http://127.0.0.1/api/mails"));
 assert.equal(listed.status, 200);
 const listedBody = await listed.json();

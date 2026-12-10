@@ -45,14 +45,14 @@ button:focus-visible, .file-input:focus-visible + .file-button, label.file-butto
 }
 
 .top {
-  display: grid;
-  grid-template-columns: minmax(240px, 0.85fr) minmax(460px, 1.4fr);
-  gap: 28px;
-  align-items: stretch;
-  padding: 28px 32px 22px;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  flex: none;
+  padding: 12px 32px 10px;
 }
 
-.brand { min-width: 0; align-self: start; }
+.brand { flex: 0 1 220px; min-width: 0; }
 
 .eyebrow {
   margin: 0 0 6px;
@@ -64,7 +64,7 @@ button:focus-visible, .file-input:focus-visible + .file-button, label.file-butto
 
 h1 {
   margin: 0;
-  font-size: 32px;
+  font-size: 22px;
   line-height: 1.25;
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -72,8 +72,14 @@ h1 {
 
 .lede {
   max-width: 36em;
-  margin: 10px 0 0;
+  margin: 2px 0 0;
   color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .upload-bar {
@@ -104,62 +110,79 @@ h1 {
 .account-button[hidden] { display: none; }
 
 .status {
-  min-height: 1.4em;
-  margin: 10px 0 0;
+  min-height: 0;
+  margin: 4px 0 0;
   color: var(--pine-dark);
-  font-size: 14px;
+  font-size: 13px;
 }
+
+.status:empty { display: none; }
 
 .status.is-warn { color: var(--danger); }
 
 .intake {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  align-items: stretch;
-  height: 100%;
+  grid-template-columns: minmax(180px, 0.7fr) minmax(280px, 1.4fr);
+  gap: 10px;
+  align-items: start;
+  flex: 1 1 auto;
+  height: auto;
   min-width: 0;
 }
 
 .paste {
   display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 220px;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  height: auto;
+  min-height: 0;
   background: var(--sheet);
   border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 16px;
+  border-radius: 12px;
+  padding: 6px 8px;
   box-shadow: var(--shadow);
 }
 
 .paste-label {
-  display: block;
-  font-size: 16px;
+  flex: none;
+  font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .paste textarea {
   display: block;
-  width: 100%;
+  width: auto;
   flex: 1 1 auto;
-  min-height: 120px;
-  margin: 8px 0 10px;
-  padding: 10px 12px;
+  height: 34px;
+  min-height: 34px;
+  margin: 0;
+  padding: 6px 10px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 8px;
   background: #fff;
-  resize: vertical;
+  resize: none;
   font: inherit;
+  line-height: 1.4;
+}
+
+.paste textarea:focus,
+.paste textarea.is-open,
+.paste textarea:not(:placeholder-shown) {
+  height: 96px;
+  align-self: stretch;
 }
 
 .paste-save {
   display: block;
-  width: 100%;
+  width: auto;
+  flex: none;
+  align-self: center;
   border: 0;
-  border-radius: 12px;
-  min-height: 40px;
-  padding: 0 14px;
+  border-radius: 8px;
+  min-height: 34px;
+  padding: 0 12px;
   background: var(--pine);
   color: #fff;
   font-weight: 700;
@@ -170,13 +193,15 @@ h1 {
 
 .dropzone {
   display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 220px;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  height: auto;
+  min-height: 46px;
   background: var(--sheet);
   border: 1.5px dashed #c9beae;
-  border-radius: 16px;
-  padding: 16px;
+  border-radius: 12px;
+  padding: 6px 10px;
   box-shadow: var(--shadow);
 }
 
@@ -186,24 +211,25 @@ h1 {
 }
 
 .drop-title {
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.drop-copy {
-  margin: 4px 0 12px;
-  color: var(--muted);
   font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.dropzone .file-button { margin-top: auto; align-self: flex-start; }
+.drop-copy { display: none; }
+
+.dropzone .file-button { margin-top: 0; align-self: center; flex: none; }
 
 .file-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
+  min-height: 32px;
   padding: 0 14px;
   border-radius: 999px;
   background: var(--pine);
@@ -614,9 +640,14 @@ h1 {
 @media (max-width: 860px) {
   html, body, .app { height: auto; min-height: 100%; overflow: visible; }
   .top, .workspace { padding-left: 16px; padding-right: 16px; }
-  .top { grid-template-columns: 1fr; gap: 16px; }
+  .top { flex-direction: column; gap: 10px; }
+  .brand { flex-basis: auto; }
   .workspace { grid-template-columns: 1fr; overflow: visible; }
   .intake { grid-template-columns: 1fr; height: auto; }
+  .paste { flex-wrap: wrap; }
+  .paste textarea:focus,
+  .paste textarea.is-open,
+  .paste textarea:not(:placeholder-shown) { height: 88px; }
   .workspace { padding-bottom: 16px; }
   .list-pane, .reader { overflow: visible; }
   .mail-list { overflow: visible; }

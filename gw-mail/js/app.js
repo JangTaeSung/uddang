@@ -81,6 +81,18 @@ window.GwMailBoot = function () {
     void savePaste();
   });
 
+  document.addEventListener("focusin", function (event) {
+    var target = event.target;
+    if (!target || target.id !== "paste-text") return;
+    target.classList.add("is-open");
+  });
+
+  document.addEventListener("focusout", function (event) {
+    var target = event.target;
+    if (!target || target.id !== "paste-text") return;
+    if (!String(target.value || "").trim()) target.classList.remove("is-open");
+  });
+
   document.addEventListener("input", function (event) {
     var target = event.target;
     if (!target || target.id !== "sender-query") return;
@@ -478,6 +490,7 @@ window.GwMailBoot = function () {
   async function apiSend(url, options) {
     var res = await fetch(url, Object.assign({
       cache: "no-store",
+      credentials: "same-origin",
       headers: { accept: "application/json", "content-type": "application/json" },
     }, options || {}));
     var data = null;
@@ -487,6 +500,17 @@ window.GwMailBoot = function () {
       data = null;
     }
     return { ok: res.ok, status: res.status, data: data };
+  }
+
+  function failureText(prefix, saved) {
+    var data = saved && saved.data;
+    var bits = [];
+    if (saved && saved.status) bits.push(String(saved.status));
+    if (data && data.error) bits.push(String(data.error));
+    if (data && data.reason) bits.push(String(data.reason));
+    if (data && typeof data.detail === "string" && data.detail.trim()) bits.push(data.detail.trim());
+    var extra = bits.filter(Boolean).join(", ");
+    return extra ? prefix + " (" + extra + ")" : prefix;
   }
 
   function isEml(file) {
@@ -569,23 +593,50 @@ window.GwMailBoot = function () {
     render();
   }
 
+  var deletingId = null;
+
   async function removeMail(id) {
-    var index = -1;
-    for (var i = 0; i < mails.length; i++) {
-      if (mails[i].id === id) index = i;
-    }
-    if (index < 0) return;
-    var removed = mails.splice(index, 1)[0];
-    var saved = await apiSend("/api/mails/" + encodeURIComponent(id), { method: "DELETE" });
-    if (!saved.ok) {
-      mails.splice(index, 0, removed);
-      statusText = withDetail("데이터베이스에서 삭제하지 못했습니다.", saved.data);
+    if (!id || deletingId) return;
+    if (!findMail(id)) return;
+    deletingId = id;
+    statusText = "데이터베이스에서 삭제하는 중입니다.";
+    render();
+    var saved = null;
+    try {
+      saved = await apiSend("/api/mails/" + encodeURIComponent(id), { method: "DELETE" });
+    } catch (err) {
+      deletingId = null;
+      statusText = "데이터베이스에서 삭제하지 못했습니다. (연결 실패)";
       render();
       return;
     }
+    var confirmed = !!(saved.ok && saved.data && saved.data.storage === "server" && String(saved.data.id) === String(id));
+    if (!confirmed) {
+      deletingId = null;
+      statusText = failureText("데이터베이스에서 삭제하지 못했습니다.", saved);
+      render();
+      return;
+    }
+    var listed = null;
+    try {
+      listed = await apiSend("/api/mails");
+    } catch (err) {
+      listed = null;
+    }
+    deletingId = null;
+    if (listed && listed.ok && listed.data && Array.isArray(listed.data.mails)) {
+      mails = listed.data.mails.map(fromServer);
+      if (mails.some(function (item) { return String(item.id) === String(id); })) {
+        statusText = "데이터베이스에서 삭제하지 못했습니다. 다시 불러와도 메일이 남아 있습니다.";
+        render();
+        return;
+      }
+    } else {
+      mails = mails.filter(function (item) { return String(item.id) !== String(id); });
+    }
     if (selectedId === id) selectedId = null;
     pendingDeleteId = null;
-    statusText = "메일을 목록에서 삭제했습니다. 이 계정의 데이터베이스 보관만 지웠습니다.";
+    statusText = "메일을 데이터베이스에서 삭제했습니다. 새로고침해도 이 계정 보관에는 없습니다.";
     render();
   }
 
