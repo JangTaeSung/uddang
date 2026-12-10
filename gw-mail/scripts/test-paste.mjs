@@ -76,6 +76,79 @@ assert.equal(sample.body.includes("------------ Original Message ------------"),
 assert.equal(sample.body.includes("From: 장태성 <tsjang@wezon.com>"), true);
 assert.equal(sample.subject.startsWith("SOIL"), false);
 
+const sample2Path = "/cursor/stores/self/internal/paste-sample-2.txt";
+assert.equal(existsSync(sample2Path), true, "paste-sample-2.txt");
+const sample2Text = readFileSync(sample2Path, "utf8").split("\n---\n")[0];
+const sample2 = parsePaste(sample2Text);
+assert.equal(sample2.subject, "RE: [외부]RE:OTCS 모의훈련 이력 등록 관련 코드 추가 요청 건");
+assert.equal(sample2.fromName, "김현호(H.H. KIM, CISO(공장))");
+assert.equal(sample2.fromEmail, "hhkim0831@s-oil.com");
+assert.equal(sample2.to, "장태성 <tsjang@wezon.com>");
+assert.equal(sample2.cc, "CISO(공장) <DLAM130@s-oil.com>");
+assert.equal(sample2.dateRaw, "2026-12-10 15:37");
+assert.equal(sample2.date, "2026-12-10T06:37:00.000Z");
+assert.equal(sample2.body.startsWith("Classification: S-OIL: Company Use Only"), true);
+assert.equal(sample2.body.includes("안녕하세요, 책임님."), true);
+assert.equal(/^송신|^수신|^참조|^송신일/m.test(sample2.body), false);
+
+const wrapped = [
+  "SOIL OTCS",
+  "",
+  "RE: [외부]RE:OTCS 모의훈련 이력 등록 관련 코드 추가 요청 건",
+  "",
+  "송신\t\t김현호(H.H. KIM, CISO(공장)) <hhkim0831@s-oil.com>",
+  "수신 \t\t",
+  "장태성 <tsjang@wezon.com>",
+  "참조\t\t",
+  "",
+  "CISO(공장) <DLAM130@s-oil.com>",
+  "송신일\t\t2026-12-10 15:37",
+  "메모를 입력해 주세요.",
+  "",
+  "Classification: S-OIL: Company Use Only",
+  "",
+  "안녕하세요, 책임님.",
+].join("\n");
+const wrappedMail = parsePaste(wrapped);
+assert.equal(wrappedMail.subject, sample2.subject);
+assert.equal(wrappedMail.fromName, sample2.fromName);
+assert.equal(wrappedMail.fromEmail, sample2.fromEmail);
+assert.equal(wrappedMail.to, sample2.to);
+assert.equal(wrappedMail.cc, sample2.cc);
+assert.equal(wrappedMail.dateRaw, "2026-12-10 15:37");
+assert.equal(wrappedMail.date, "2026-12-10T06:37:00.000Z");
+assert.equal(wrappedMail.body.startsWith("Classification: S-OIL: Company Use Only"), true);
+assert.equal(wrappedMail.body.includes("메모를 입력해 주세요."), false);
+assert.equal(wrappedMail.body.includes("장태성 <tsjang@wezon.com>"), false);
+
+const noMark = [
+  "다른 시스템",
+  "",
+  "회의 안내",
+  "",
+  "송신\t\t김현호 <hhkim0831@s-oil.com>",
+  "수신 \t",
+  "",
+  "장태성 <tsjang@wezon.com>",
+  "참조",
+  "",
+  "송신일 \t 2026-12-10 15:37",
+  "메모를 입력해 주세요.",
+  "",
+  "안녕하세요, 책임님.",
+  "",
+  "본문만 있습니다.",
+].join("\n");
+const plainBody = parsePaste(noMark);
+assert.equal(plainBody.subject, "회의 안내");
+assert.equal(plainBody.fromEmail, "hhkim0831@s-oil.com");
+assert.equal(plainBody.to, "장태성 <tsjang@wezon.com>");
+assert.equal(plainBody.cc, "");
+assert.equal(plainBody.date, "2026-12-10T06:37:00.000Z");
+assert.equal(plainBody.body, "안녕하세요, 책임님.\n\n본문만 있습니다.");
+assert.equal(plainBody.body.includes("Classification"), false);
+assert.equal(plainBody.body.includes("메모를 입력해 주세요."), false);
+
 const rows = [["paste-sample", sample.date, formatWhen(sample), String(sortWhen(sample)), sample.cc]];
 for (const name of ["meeting-utf8.eml", "quote-base64.eml", "schedule-euckr.eml", "visit-cp949.eml"]) {
   const bytes = readFileSync(join(root, "../fixtures", name));

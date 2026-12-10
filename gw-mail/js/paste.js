@@ -14,7 +14,7 @@
   function parseKorean(lines) {
     var start = findLabel(lines, KOREAN);
     if (start < 0) return null;
-    var block = readBlock(lines, start, KOREAN);
+    var block = readKoreanBlock(lines, start);
     if (!block.fields["송신"] && !block.fields["송신일"]) return null;
     var from = splitAddress(block.fields["송신"] || "");
     var dateRaw = block.fields["송신일"] || "";
@@ -36,20 +36,107 @@
 
   function findLabel(lines, pattern) {
     for (var i = 0; i < lines.length; i++) {
-      if (pattern.test(lines[i].trim())) return i;
+      if (pattern.test(clean(lines[i]))) return i;
     }
     return -1;
+  }
+
+  function readKoreanBlock(lines, start) {
+    var fields = {};
+    var i = start;
+    var end = start;
+    while (i < lines.length) {
+      var line = clean(lines[i]);
+      if (!line || isChrome(line)) {
+        var ahead = nextContent(lines, i);
+        if (ahead < lines.length && isKoreanLabel(lines[ahead])) {
+          i = ahead;
+          continue;
+        }
+        end = i;
+        break;
+      }
+      var match = line.match(KOREAN);
+      if (!match) {
+        end = i;
+        break;
+      }
+      var value = collapse(match[2]);
+      i += 1;
+      if (!value) {
+        var taken = takeAddresses(lines, i);
+        if (taken.found) {
+          value = taken.value;
+          i = taken.index;
+        } else {
+          fields[match[1]] = "";
+          end = i;
+          var next = nextContent(lines, i);
+          if (next < lines.length && isKoreanLabel(lines[next])) {
+            i = next;
+            continue;
+          }
+          break;
+        }
+      }
+      fields[match[1]] = value;
+      end = i;
+    }
+    return { fields: fields, end: end };
+  }
+
+  function takeAddresses(lines, start) {
+    var parts = [];
+    var i = start;
+    while (i < lines.length) {
+      var j = nextContent(lines, i);
+      if (j >= lines.length) return { found: parts.length > 0, value: parts.join(", "), index: j };
+      var line = clean(lines[j]);
+      if (isKoreanLabel(line) || !looksLikeAddress(line)) {
+        if (!parts.length) return { found: false, value: "", index: start };
+        return { found: true, value: parts.join(", "), index: j };
+      }
+      parts.push(collapse(line));
+      i = j + 1;
+    }
+    return { found: parts.length > 0, value: parts.join(", "), index: i };
+  }
+
+  function nextContent(lines, i) {
+    var j = i;
+    while (j < lines.length && (!clean(lines[j]) || isChrome(clean(lines[j])))) j += 1;
+    return j;
+  }
+
+  function isKoreanLabel(line) {
+    return KOREAN.test(clean(line));
+  }
+
+  function looksLikeAddress(line) {
+    return /<[^<>]*@[^<>]*>/.test(line) || /^[^\s@]+@[^\s@]+$/.test(line);
+  }
+
+  function isChrome(line) {
+    return clean(line).replace(/\s+/g, "") === "메모를입력해주세요.";
+  }
+
+  function clean(line) {
+    return String(line || "").replace(/\u00a0/g, " ").replace(/\u3000/g, " ").trim();
+  }
+
+  function collapse(value) {
+    return String(value || "").replace(/[ \t]+/g, " ").trim();
   }
 
   function readBlock(lines, start, pattern) {
     var fields = {};
     var end = start;
     for (var i = start; i < lines.length; i++) {
-      var trimmed = lines[i].trim();
+      var trimmed = clean(lines[i]);
       if (!trimmed) {
         var next = i + 1;
-        while (next < lines.length && !lines[next].trim()) next += 1;
-        if (next < lines.length && pattern.test(lines[next].trim())) continue;
+        while (next < lines.length && !clean(lines[next])) next += 1;
+        if (next < lines.length && pattern.test(clean(lines[next]))) continue;
         end = i;
         break;
       }
@@ -58,7 +145,7 @@
         end = i;
         break;
       }
-      fields[match[1]] = match[2].replace(/[ \t]+/g, " ").trim();
+      fields[match[1]] = collapse(match[2]);
       end = i + 1;
     }
     return { fields: fields, end: end };
@@ -66,7 +153,7 @@
 
   function subjectAbove(lines, start) {
     for (var i = start - 1; i >= 0; i--) {
-      var line = lines[i].trim();
+      var line = clean(lines[i]);
       if (!line || isSystemBanner(line)) continue;
       return line;
     }
@@ -79,7 +166,9 @@
   }
 
   function bodyAfter(lines, end) {
-    return lines.slice(end).join("\n").replace(/^\n+/, "").replace(/\s+$/, "");
+    var i = end;
+    while (i < lines.length && (!clean(lines[i]) || isChrome(clean(lines[i])))) i += 1;
+    return lines.slice(i).join("\n").replace(/^\n+/, "").replace(/\s+$/, "");
   }
 
   function splitAddress(value) {
