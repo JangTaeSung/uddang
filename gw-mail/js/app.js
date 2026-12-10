@@ -37,6 +37,14 @@ window.GwMailBoot = function () {
   var pendingMode = null;
   var statusText = "불러오는 중입니다.";
   var focusReader = false;
+  var filterNames = {
+    all: "전체",
+    pending: "미처리",
+    handled: "처리완료",
+    replied: "회신완료",
+    held: "보류",
+    deleted: "삭제된 목록",
+  };
 
   var dateFormat = new Intl.DateTimeFormat("ko-KR", {
     timeZone: "Asia/Seoul",
@@ -225,7 +233,7 @@ window.GwMailBoot = function () {
   void boot();
 
   async function boot() {
-    render();
+    safeRender();
     var detected = await detectStorage();
     storageMode = detected.mode;
     mails = detected.mode === "server" ? (detected.mails || []).map(fromServer) : [];
@@ -234,7 +242,7 @@ window.GwMailBoot = function () {
     applyStorageCopy();
     ready = true;
     document.documentElement.dataset.gwReady = storageMode;
-    render();
+    safeRender();
     if (queuedFiles.length) {
       var queued = queuedFiles;
       queuedFiles = [];
@@ -850,24 +858,33 @@ window.GwMailBoot = function () {
     return parts;
   }
 
+  function safeRender() {
+    try {
+      render();
+    } catch (err) {
+      try {
+        refreshNodes();
+        if (listEl) renderList();
+        if (statusEl) renderStatus();
+      } catch (again) { /* 한 칸이 실패해도 받은 목록은 남긴다. */ }
+    }
+  }
+
+  function renderStep(draw) {
+    try {
+      draw();
+    } catch (err) { /* 필터나 본문이 실패해도 목록 조회는 막지 않는다. */ }
+  }
+
   function render() {
     refreshNodes();
     if (!listEl || !readerEl || !statusEl) return;
-    renderFilters();
-    renderSort();
-    renderList();
-    renderReader();
-    renderStatus();
+    renderStep(renderFilters);
+    renderStep(renderSort);
+    renderStep(renderList);
+    renderStep(renderReader);
+    renderStep(renderStatus);
   }
-
-  var filterNames = {
-    all: "전체",
-    pending: "미처리",
-    handled: "처리완료",
-    replied: "회신완료",
-    held: "보류",
-    deleted: "삭제된 목록",
-  };
 
   function renderFilters() {
     filterButtons.forEach(function (button) {
@@ -875,7 +892,7 @@ window.GwMailBoot = function () {
       var on = id === filter;
       var count = button.querySelector("[data-count]");
       var total = String(countFor(id));
-      var name = filterNames[id] || "보기";
+      var name = (filterNames && filterNames[id]) || "보기";
       button.setAttribute("aria-checked", on ? "true" : "false");
       button.title = name + " " + total;
       button.setAttribute("aria-label", name + " " + total);
