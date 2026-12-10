@@ -44,6 +44,11 @@ alter table mails add column if not exists cc_line text not null default '';
     sql: `alter table mails add column if not exists held boolean not null default false;
 `,
   },
+  {
+    name: "004_mail_deleted_at.sql",
+    sql: `alter table mails add column if not exists deleted_at timestamptz;
+`,
+  },
 ];
 
 function readEnv(name: string): string {

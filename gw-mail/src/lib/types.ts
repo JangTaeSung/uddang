@@ -13,5 +13,6 @@ export type PublicMail = {
   handled: boolean;
   replied: boolean;
   held: boolean;
+  deletedAt: string | null;
   addedAt: number;
 };

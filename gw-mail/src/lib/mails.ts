@@ -34,10 +34,11 @@ type MailRow = {
   handled: boolean;
   replied: boolean;
   held: boolean;
+  deleted_at: Date | string | null;
   created_at: Date | string;
 };
 
-const COLUMNS = `id, filename, subject, from_name, from_email, to_line, cc_line, mail_date, date_raw, body, preview, handled, replied, held, created_at`;
+const COLUMNS = `id, filename, subject, from_name, from_email, to_line, cc_line, mail_date, date_raw, body, preview, handled, replied, held, deleted_at, created_at`;
 
 export function parseBatch(payload: unknown): IncomingMail[] | null {
   if (!payload || typeof payload !== "object") return null;
@@ -78,7 +79,9 @@ export async function insertMails(
        ) values (
          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, false, false, false
        )
-       on conflict (owner, stage, content_key) do nothing
+       on conflict (owner, stage, content_key) do update
+         set deleted_at = null
+         where mails.deleted_at is not null
        returning ${COLUMNS}`,
       [
         randomUUID(),
@@ -116,6 +119,21 @@ export async function setFlags(
      where id = $1 and owner = $2 and stage = $3
      returning id`,
     [id, owner, stage, handled, replied, held],
+  );
+  return rows.length > 0;
+}
+
+export async function setDeleted(
+  owner: string,
+  stage: MailStage,
+  id: string,
+  deleted: boolean,
+): Promise<boolean> {
+  const rows = await sql<{ id: string }>(
+    `update mails set deleted_at = case when $4 then now() else null end
+     where id = $1 and owner = $2 and stage = $3
+     returning id`,
+    [id, owner, stage, deleted],
   );
   return rows.length > 0;
 }
@@ -207,6 +225,7 @@ function toPublic(row: MailRow): PublicMail {
     handled: row.handled === true,
     replied: row.replied === true,
     held: row.held === true,
+    deletedAt: iso(row.deleted_at),
     addedAt: timeMs(row.created_at),
   };
 }

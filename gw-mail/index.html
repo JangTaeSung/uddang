@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>그룹웨어 메일함</title>
   <meta name="description" content="올린 eml과 붙여넣은 메일 전문을 모아 보고 처리와 회신을 표시합니다.">
-  <link rel="stylesheet" href="/css/styles.css?v=14">
+  <link rel="stylesheet" href="/css/styles.css?v=15">
 </head>
 <body>
   <div class="app">
@@ -49,6 +49,7 @@
           <button type="button" class="filter" role="radio" data-filter="handled" aria-checked="false">처리완료 <span class="n" data-count="handled">0</span></button>
           <button type="button" class="filter" role="radio" data-filter="replied" aria-checked="false">회신완료 <span class="n" data-count="replied">0</span></button>
           <button type="button" class="filter" role="radio" data-filter="held" aria-checked="false">보류 <span class="n" data-count="held">0</span></button>
+          <button type="button" class="filter" role="radio" data-filter="deleted" aria-checked="false">삭제된 목록 <span class="n" data-count="deleted">0</span></button>
         </div>
         <div id="list" class="mail-list" role="listbox" aria-label="올린 메일"></div>
       </section>
@@ -59,7 +60,7 @@
   <script src="/js/when.js?v=9"></script>
   <script src="/js/eml.js?v=9"></script>
   <script src="/js/paste.js?v=9"></script>
-  <script src="/js/app.js?v=14"></script>
+  <script src="/js/app.js?v=15"></script>
   <script>if (window.GwMailBoot) window.GwMailBoot();</script>
 </body>
 </html>

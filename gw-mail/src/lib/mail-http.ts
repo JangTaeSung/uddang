@@ -1,5 +1,5 @@
 import { json, viewer } from "./gate";
-import { insertMails, listMails, parseBatch, removeMail, setFlags } from "./mails";
+import { insertMails, listMails, parseBatch, removeMail, setDeleted, setFlags } from "./mails";
 
 export function safeDetail(error: unknown): string {
   const raw = error instanceof Error ? error.message : "unknown";
@@ -43,13 +43,24 @@ export async function handleMail(request: Request, path: string[] | undefined): 
           return json({ error: "invalid" }, 400);
         }
         if (!payload || typeof payload !== "object") return json({ error: "invalid" }, 400);
-        const body = payload as { handled?: unknown; replied?: unknown; held?: unknown };
-        if (typeof body.handled !== "boolean" || typeof body.replied !== "boolean" || typeof body.held !== "boolean") {
-          return json({ error: "invalid" }, 400);
+        const body = payload as { handled?: unknown; replied?: unknown; held?: unknown; deleted?: unknown };
+        const hasFlags = typeof body.handled === "boolean" && typeof body.replied === "boolean" && typeof body.held === "boolean";
+        const hasDeleted = typeof body.deleted === "boolean";
+        if (!hasFlags && !hasDeleted) return json({ error: "invalid" }, 400);
+        if (hasFlags) {
+          const updated = await setFlags(who.owner, who.stage, id, body.handled as boolean, body.replied as boolean, body.held as boolean);
+          if (!updated) return json({ error: "missing" }, 404);
         }
-        const updated = await setFlags(who.owner, who.stage, id, body.handled, body.replied, body.held);
-        if (!updated) return json({ error: "missing" }, 404);
-        return json({ storage: "server", id, handled: body.handled, replied: body.replied, held: body.held });
+        if (hasDeleted) {
+          const updated = await setDeleted(who.owner, who.stage, id, body.deleted as boolean);
+          if (!updated) return json({ error: "missing", detail: "이 계정의 보관에서 해당 메일을 찾지 못했습니다." }, 404);
+        }
+        return json({
+          storage: "server",
+          id,
+          ...(hasFlags ? { handled: body.handled, replied: body.replied, held: body.held } : {}),
+          ...(hasDeleted ? { deleted: body.deleted } : {}),
+        });
       }
       if (request.method === "DELETE") {
         const removed = await removeMail(who.owner, who.stage, id);

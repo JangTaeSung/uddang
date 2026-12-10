@@ -34,6 +34,7 @@ window.GwMailBoot = function () {
   var senderQuery = "";
   var selectedId = null;
   var pendingDeleteId = null;
+  var pendingMode = null;
   var statusText = "불러오는 중입니다.";
   var focusReader = false;
 
@@ -150,18 +151,27 @@ window.GwMailBoot = function () {
   function onListClick(event) {
     var target = event.target;
     if (!target || !target.closest) return;
-    var del = target.closest("[data-action='ask-delete']");
+    var archive = target.closest("[data-action='ask-archive']");
+    var purge = target.closest("[data-action='ask-purge']");
+    var restore = target.closest("[data-action='restore']");
     var open = target.closest("[data-action='open']");
-    if (del) {
-      selectedId = del.getAttribute("data-id");
+    if (archive || purge) {
+      var ask = archive || purge;
+      selectedId = ask.getAttribute("data-id");
       pendingDeleteId = selectedId;
+      pendingMode = archive ? "archive" : "purge";
       focusReader = true;
       render();
+      return;
+    }
+    if (restore) {
+      void moveDeleted(restore.getAttribute("data-id"), false);
       return;
     }
     if (open) {
       selectedId = open.getAttribute("data-id");
       pendingDeleteId = null;
+      pendingMode = null;
       focusReader = true;
       render();
     }
@@ -187,17 +197,30 @@ window.GwMailBoot = function () {
       void updateMail(mail.id, { held: !mail.held });
       return;
     }
-    if (action === "ask-delete" && mail) {
+    if (action === "ask-archive" && mail) {
       pendingDeleteId = mail.id;
+      pendingMode = "archive";
       render();
+      return;
+    }
+    if (action === "ask-purge" && mail) {
+      pendingDeleteId = mail.id;
+      pendingMode = "purge";
+      render();
+      return;
+    }
+    if (action === "restore" && mail) {
+      void moveDeleted(mail.id, false);
       return;
     }
     if (action === "cancel-delete") {
       pendingDeleteId = null;
+      pendingMode = null;
       render();
       return;
     }
-    if (action === "confirm-delete") void removeMail(selectedId);
+    if (action === "confirm-archive") void moveDeleted(selectedId, true);
+    if (action === "confirm-purge") void removeMail(selectedId);
   }
 
   void boot();
@@ -317,7 +340,7 @@ window.GwMailBoot = function () {
           continue;
         }
         var mail = toMail(file.name || "", parsed);
-        if (mails.some(function (item) { return item.fingerprint === mail.fingerprint; })) {
+        if (isLiveDuplicate(mail)) {
           dupes += 1;
           continue;
         }
@@ -327,6 +350,8 @@ window.GwMailBoot = function () {
       }
       setProgress(i + 1, files.length);
     }
+
+    var restoring = added.filter(wasDeleted).length;
 
     if (added.length) {
       var saved = await apiSend("/api/mails", {
@@ -348,13 +373,18 @@ window.GwMailBoot = function () {
       if (created.length) {
         selectedId = created.slice().sort(function (a, b) { return sortTime(b) - sortTime(a); })[0].id;
         pendingDeleteId = null;
+        pendingMode = null;
         focusReader = true;
+        revealSaved(selectedId);
       }
     }
 
     var bits = [];
     var brought = created.length;
-    if (brought) bits.push(brought + "통을 가져왔습니다.");
+    var revived = Math.min(restoring, brought);
+    var fresh = brought - revived;
+    if (revived) bits.push(revived + "통은 삭제된 목록에서 다시 보여 줍니다.");
+    if (fresh) bits.push(fresh + "통을 가져왔습니다.");
     if (dupes) bits.push(dupes + "통은 이미 있습니다.");
     if (failedNames.length) bits.push("읽지 못함: " + failedNames.join(", ") + ".");
     if (rejected.length) bits.push("건너뜀: " + rejected.join(", ") + ". eml 파일만 올릴 수 있습니다.");
@@ -417,11 +447,12 @@ window.GwMailBoot = function () {
       return;
     }
     var mail = toMail("", parsed);
-    if (mails.some(function (item) { return item.fingerprint === mail.fingerprint; })) {
+    if (isLiveDuplicate(mail)) {
       statusText = "이미 같은 메일이 있습니다.";
       render();
       return;
     }
+    var restoringPaste = wasDeleted(mail);
     pasteSaving = true;
     if (button) {
       button.disabled = true;
@@ -459,10 +490,14 @@ window.GwMailBoot = function () {
     if (created.length) {
       selectedId = created[0].id;
       pendingDeleteId = null;
+      pendingMode = null;
       focusReader = true;
+      revealSaved(selectedId);
       if (box) box.value = "";
     }
-    statusText = created.length ? "메일 전문 1통을 저장했습니다." : "메일 전문을 저장하지 못했습니다.";
+    statusText = created.length
+      ? (restoringPaste ? "삭제된 목록에 있던 메일을 다시 보여 줍니다." : "메일 전문 1통을 저장했습니다.")
+      : "메일 전문을 저장하지 못했습니다.";
     setProgress(0, 0);
     render();
   }
@@ -636,7 +671,63 @@ window.GwMailBoot = function () {
     }
     if (selectedId === id) selectedId = null;
     pendingDeleteId = null;
+    pendingMode = null;
     statusText = "메일을 데이터베이스에서 삭제했습니다. 새로고침해도 이 계정 보관에는 없습니다.";
+    render();
+  }
+
+  async function moveDeleted(id, deleted) {
+    if (!id || deletingId) return;
+    if (!findMail(id)) return;
+    deletingId = id;
+    statusText = deleted ? "삭제된 목록으로 옮기는 중입니다." : "일반 목록으로 되돌리는 중입니다.";
+    render();
+    var saved = null;
+    try {
+      saved = await apiSend("/api/mails/" + encodeURIComponent(id), {
+        method: "PATCH",
+        body: JSON.stringify({ deleted: !!deleted }),
+      });
+    } catch (err) {
+      deletingId = null;
+      statusText = deleted
+        ? "삭제된 목록으로 옮기지 못했습니다. (연결 실패)"
+        : "일반 목록으로 되돌리지 못했습니다. (연결 실패)";
+      render();
+      return;
+    }
+    var confirmed = !!(saved.ok && saved.data && saved.data.storage === "server" && String(saved.data.id) === String(id) && saved.data.deleted === !!deleted);
+    if (!confirmed) {
+      deletingId = null;
+      statusText = failureText(deleted ? "삭제된 목록으로 옮기지 못했습니다." : "일반 목록으로 되돌리지 못했습니다.", saved);
+      render();
+      return;
+    }
+    var listed = null;
+    try {
+      listed = await apiSend("/api/mails");
+    } catch (err) {
+      listed = null;
+    }
+    deletingId = null;
+    if (listed && listed.ok && listed.data && Array.isArray(listed.data.mails)) {
+      mails = listed.data.mails.map(fromServer);
+    } else {
+      var local = findMail(id);
+      if (local) local.deletedAt = deleted ? new Date().toISOString() : null;
+    }
+    var shown = findMail(id);
+    if (shown && !matches(shown)) {
+      if (!deleted) filter = "all";
+      if (!matches(shown)) {
+        selectedId = null;
+      }
+    }
+    pendingDeleteId = null;
+    pendingMode = null;
+    statusText = deleted
+      ? "삭제된 목록으로 옮겼습니다. 데이터베이스에서는 지우지 않았습니다."
+      : "일반 목록으로 되돌렸습니다.";
     render();
   }
 
@@ -658,6 +749,7 @@ window.GwMailBoot = function () {
       handled: !!mail.handled,
       replied: !!mail.replied,
       held: !!mail.held,
+      deletedAt: typeof mail.deletedAt === "string" && mail.deletedAt ? mail.deletedAt : null,
       addedAt: typeof mail.addedAt === "number" ? mail.addedAt : 0,
     };
   }
@@ -674,8 +766,31 @@ window.GwMailBoot = function () {
     return name.indexOf(query) !== -1 || email.indexOf(query) !== -1;
   }
 
+  function isDeleted(mail) {
+    return !!(mail && mail.deletedAt);
+  }
+
+  function isLiveDuplicate(mail) {
+    return mails.some(function (item) {
+      return item.fingerprint === mail.fingerprint && !isDeleted(item);
+    });
+  }
+
+  function wasDeleted(mail) {
+    return mails.some(function (item) {
+      return item.fingerprint === mail.fingerprint && isDeleted(item);
+    });
+  }
+
+  function revealSaved(id) {
+    var mail = findMail(id);
+    if (mail && !matches(mail)) filter = "all";
+  }
+
   function statusMatches(mail, status) {
     var id = status || filter;
+    if (id === "deleted") return isDeleted(mail);
+    if (isDeleted(mail)) return false;
     if (id === "pending") return !mail.handled && !mail.held;
     if (id === "handled") return !!mail.handled;
     if (id === "replied") return !!mail.replied;
@@ -788,11 +903,14 @@ window.GwMailBoot = function () {
   function emptyCopy() {
     if (storageMode === "locked") return "로그인한 뒤에 메일을 올릴 수 있습니다.";
     if (!mails.length) return "아직 올린 메일이 없습니다. .eml 파일을 놓거나 메일 전문을 붙여넣으세요.";
-    if (senderQueryText() && !mails.some(senderMatches)) return "보낸 사람이 일치하는 메일이 없습니다.";
+    if (senderQueryText() && !mails.some(function (mail) { return senderMatches(mail) && statusMatches(mail); })) {
+      if (!mails.some(senderMatches)) return "보낸 사람이 일치하는 메일이 없습니다.";
+    }
     if (filter === "pending") return "미처리 메일이 없습니다.";
     if (filter === "handled") return "처리완료 메일이 없습니다.";
     if (filter === "replied") return "회신완료 메일이 없습니다.";
     if (filter === "held") return "보류한 메일이 없습니다.";
+    if (filter === "deleted") return "삭제된 메일이 없습니다.";
     return "표시할 메일이 없습니다.";
   }
 
@@ -825,14 +943,33 @@ window.GwMailBoot = function () {
     if (mail.handled) foot.appendChild(el("span", "badge handled", "처리완료"));
     if (mail.replied) foot.appendChild(el("span", "badge replied", "회신완료"));
     if (mail.held) foot.appendChild(el("span", "badge held", "보류"));
-    var del = document.createElement("button");
-    del.type = "button";
-    del.className = "row-delete";
-    del.setAttribute("data-action", "ask-delete");
-    del.setAttribute("data-id", mail.id);
-    del.setAttribute("aria-label", "목록에서 삭제: " + mail.subject);
-    del.textContent = "삭제";
-    foot.appendChild(del);
+    if (isDeleted(mail)) {
+      var restore = document.createElement("button");
+      restore.type = "button";
+      restore.className = "row-restore";
+      restore.setAttribute("data-action", "restore");
+      restore.setAttribute("data-id", mail.id);
+      restore.setAttribute("aria-label", "일반 목록으로 복원: " + mail.subject);
+      restore.textContent = "복원";
+      foot.appendChild(restore);
+      var purge = document.createElement("button");
+      purge.type = "button";
+      purge.className = "row-delete";
+      purge.setAttribute("data-action", "ask-purge");
+      purge.setAttribute("data-id", mail.id);
+      purge.setAttribute("aria-label", "데이터베이스에서 삭제: " + mail.subject);
+      purge.textContent = "삭제";
+      foot.appendChild(purge);
+    } else {
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "row-delete";
+      del.setAttribute("data-action", "ask-archive");
+      del.setAttribute("data-id", mail.id);
+      del.setAttribute("aria-label", "삭제된 목록으로 옮기기: " + mail.subject);
+      del.textContent = "삭제";
+      foot.appendChild(del);
+    }
 
     item.appendChild(open);
     item.appendChild(foot);
@@ -878,18 +1015,36 @@ window.GwMailBoot = function () {
     actions.appendChild(toggleButton("toggle-handled", "처리완료", mail.handled));
     actions.appendChild(toggleButton("toggle-replied", "회신완료", mail.replied));
     actions.appendChild(toggleButton("toggle-held", "보류", mail.held));
-    var ask = document.createElement("button");
-    ask.type = "button";
-    ask.className = "text-button danger";
-    ask.setAttribute("data-action", "ask-delete");
-    ask.textContent = "목록에서 삭제";
-    actions.appendChild(ask);
+    if (isDeleted(mail)) {
+      var restoreBtn = document.createElement("button");
+      restoreBtn.type = "button";
+      restoreBtn.className = "text-button";
+      restoreBtn.setAttribute("data-action", "restore");
+      restoreBtn.textContent = "일반 목록으로 복원";
+      actions.appendChild(restoreBtn);
+      var purgeBtn = document.createElement("button");
+      purgeBtn.type = "button";
+      purgeBtn.className = "text-button danger";
+      purgeBtn.setAttribute("data-action", "ask-purge");
+      purgeBtn.textContent = "데이터베이스에서 삭제";
+      actions.appendChild(purgeBtn);
+    } else {
+      var ask = document.createElement("button");
+      ask.type = "button";
+      ask.className = "text-button danger";
+      ask.setAttribute("data-action", "ask-archive");
+      ask.textContent = "삭제된 목록으로 옮기기";
+      actions.appendChild(ask);
+    }
     head.appendChild(actions);
 
-    if (pendingDeleteId === mail.id) {
+    if (pendingDeleteId === mail.id && pendingMode) {
       var confirm = document.createElement("div");
       confirm.className = "confirm";
-      var confirmCopy = "이 메일을 목록에서 삭제할까요? 이 계정의 데이터베이스 보관만 지워지고, 올린 파일은 그대로입니다.";
+      var purging = pendingMode === "purge";
+      var confirmCopy = purging
+        ? "이 메일을 데이터베이스에서 지울까요? 삭제된 목록에서도 사라지며 되돌릴 수 없습니다. 올린 파일은 그대로입니다."
+        : "이 메일을 삭제된 목록으로 옮길까요? 데이터베이스에서는 지우지 않고, 삭제된 목록에서 다시 돌리거나 그때 지울 수 있습니다.";
       confirm.appendChild(el("p", "", confirmCopy));
       var row = document.createElement("div");
       row.className = "confirm-actions";
@@ -901,8 +1056,8 @@ window.GwMailBoot = function () {
       var ok = document.createElement("button");
       ok.type = "button";
       ok.className = "solid danger";
-      ok.setAttribute("data-action", "confirm-delete");
-      ok.textContent = "삭제";
+      ok.setAttribute("data-action", purging ? "confirm-purge" : "confirm-archive");
+      ok.textContent = purging ? "삭제" : "삭제된 목록으로";
       row.appendChild(cancel);
       row.appendChild(ok);
       confirm.appendChild(row);

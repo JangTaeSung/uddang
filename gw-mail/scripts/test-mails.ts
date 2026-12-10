@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { GET as listMailsRoute, POST as saveMailsRoute } from "../api/mails";
 import { DELETE as deleteMailRoute } from "../api/mails/[id]";
 import { handleMail } from "../src/lib/mail-http";
-import { insertMails, listMails, removeMail, setFlags } from "../src/lib/mails";
+import { insertMails, listMails, removeMail, setDeleted, setFlags } from "../src/lib/mails";
 import { parseWhen } from "../src/lib/when";
 
 async function main() {
@@ -44,6 +44,7 @@ assert.equal(addedA.added[0].subject, "주간 회의");
 assert.equal(addedA.added[0].handled, false);
 assert.equal(addedA.added[0].replied, false);
 assert.equal(addedA.added[0].held, false);
+assert.equal(addedA.added[0].deletedAt, null);
 assert.equal(addedA.added[0].fromName, "박서연");
 
 const again = await insertMails("user-a", "production", [sample]);
@@ -53,6 +54,24 @@ assert.equal(again.duplicates, 1);
 const sameHeaders = await insertMails("user-a", "production", [{ ...sample, body: "본문만 다른 같은 메일" }]);
 assert.equal(sameHeaders.added.length, 0);
 assert.equal(sameHeaders.duplicates, 1);
+
+const reviveSource = { ...sample, subject: "삭제 후 복원", fromEmail: "revive@example.com" };
+const parked = await insertMails("user-a", "production", [reviveSource]);
+assert.equal(parked.added.length, 1);
+assert.equal(parked.added[0].deletedAt, null);
+const parkedId = parked.added[0].id;
+assert.equal(await setDeleted("user-a", "production", parkedId, true), true);
+const hidden = (await listMails("user-a", "production")).find((mail) => mail.id === parkedId);
+assert.equal(typeof hidden?.deletedAt, "string");
+const revived = await insertMails("user-a", "production", [reviveSource]);
+assert.equal(revived.added.length, 1);
+assert.equal(revived.duplicates, 0);
+assert.equal(revived.added[0].id, parkedId);
+assert.equal(revived.added[0].deletedAt, null);
+const stillThere = await insertMails("user-a", "production", [reviveSource]);
+assert.equal(stillThere.added.length, 0);
+assert.equal(stillThere.duplicates, 1);
+assert.equal(await removeMail("user-a", "production", parkedId), true);
 
 assert.equal(parseWhen("2026-12-09 11:10").date, "2026-12-09T02:10:00.000Z");
 assert.equal(parseWhen("2026-12-09 오전 11:10").date, "2026-12-09T02:10:00.000Z");
@@ -116,6 +135,29 @@ const missingHeld = await handleMail(new Request("http://127.0.0.1/mails/" + sav
   body: JSON.stringify({ handled: true, replied: false }),
 }), [saved.added[0].id]);
 assert.equal(missingHeld.status, 400);
+
+const softDelete = await handleMail(new Request("http://127.0.0.1/mails/" + saved.added[0].id, {
+  method: "PATCH",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ deleted: true }),
+}), [saved.added[0].id]);
+assert.equal(softDelete.status, 200);
+const softBody = await softDelete.json();
+assert.equal(softBody.deleted, true);
+assert.equal(softBody.storage, "server");
+const softRow = (await listMails("user:dev", "production")).find((mail) => mail.id === saved.added[0].id);
+assert.equal(typeof softRow?.deletedAt, "string");
+const restored = await handleMail(new Request("http://127.0.0.1/mails/" + saved.added[0].id, {
+  method: "PATCH",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ deleted: false }),
+}), [saved.added[0].id]);
+assert.equal(restored.status, 200);
+const restoredBody = await restored.json();
+assert.equal(restoredBody.deleted, false);
+const restoredRow = (await listMails("user:dev", "production")).find((mail) => mail.id === saved.added[0].id);
+assert.equal(restoredRow?.deletedAt, null);
+assert.equal(restoredRow?.held, true);
 
 const removedOther = await removeMail("user-b", "production", listA[0].id);
 assert.equal(removedOther, false);

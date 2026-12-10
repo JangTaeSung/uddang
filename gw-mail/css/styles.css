@@ -319,7 +319,8 @@ h1 {
   flex: none;
 }
 
-.filter[data-filter="all"] {
+.filter[data-filter="all"],
+.filter[data-filter="deleted"] {
   grid-column: 1 / -1;
 }
 
@@ -456,8 +457,23 @@ h1 {
 .badge.replied { background: var(--sea-soft); color: var(--sea); }
 .badge.held { background: #f6ead4; color: #7a4e12; }
 
-.row-delete, .text-button, .solid, .toggle {
+.row-delete, .row-restore, .text-button, .solid, .toggle {
   border-radius: 999px;
+}
+
+.row-restore {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.mail-foot .row-restore + .row-delete {
+  margin-left: 0;
 }
 
 .row-delete {
