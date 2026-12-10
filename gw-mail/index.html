@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>그룹웨어 메일함</title>
   <meta name="description" content="올린 eml과 붙여넣은 메일 전문을 모아 보고 처리와 회신을 표시합니다.">
-  <link rel="stylesheet" href="/css/styles.css?v=15">
+  <link rel="stylesheet" href="/css/styles.css?v=16">
 </head>
 <body>
   <div class="app">
     <header class="top">
       <div class="brand">
-        <p class="eyebrow" id="storage-label">보관</p>
+        <p class="eyebrow" id="storage-label">계정 보관</p>
         <h1>그룹웨어 메일함</h1>
         <p class="lede" id="storage-lede">그룹웨어에서 받은 .eml을 올리거나, 복사한 메일 전문을 붙여 두고, 처리와 회신 여부를 직접 표시합니다.</p>
         <p id="status" class="status" role="status" aria-live="polite"></p>
@@ -19,7 +19,6 @@
       <div class="intake">
         <div id="dropzone" class="dropzone">
           <p class="drop-title">.eml 파일을 여기에 놓으세요</p>
-          <p class="drop-copy">한 번에 여러 통을 올릴 수 있습니다.</p>
           <label class="file-button">
             파일 선택
             <input id="file" class="file-input" type="file" multiple accept=".eml,message/rfc822">
@@ -32,24 +31,25 @@
         </form>
       </div>
     </header>
+    <div id="upload-bar" class="upload-bar" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100"><span></span></div>
     <div class="workspace">
       <section class="list-pane" aria-label="메일 목록">
         <div class="list-tools">
           <label class="sender-search">
             <input id="sender-query" type="search" placeholder="보낸 사람" aria-label="보낸 사람" autocomplete="off">
           </label>
-          <div class="sorts" role="radiogroup" aria-label="송신일 정렬">
-            <button type="button" class="sort" role="radio" data-sort="newest" aria-checked="true">최신순</button>
-            <button type="button" class="sort" role="radio" data-sort="oldest" aria-checked="false">오래된순</button>
-          </div>
+          <button type="button" id="sort-toggle" class="sort-toggle" title="최신순" aria-label="최신순. 누르면 오래된순으로 바뀝니다.">
+            <svg class="icon icon-newest" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.2v9.6M4.4 9.2 8 12.8l3.6-3.6"/></svg>
+            <svg class="icon icon-oldest" viewBox="0 0 16 16" aria-hidden="true" hidden><path d="M8 12.8V3.2M4.4 6.8 8 3.2l3.6 3.6"/></svg>
+          </button>
         </div>
         <div class="filters" role="radiogroup" aria-label="보기">
-          <button type="button" class="filter" role="radio" data-filter="all" aria-checked="true">전체 <span class="n" data-count="all">0</span></button>
-          <button type="button" class="filter" role="radio" data-filter="pending" aria-checked="false">미처리 <span class="n" data-count="pending">0</span></button>
-          <button type="button" class="filter" role="radio" data-filter="handled" aria-checked="false">처리완료 <span class="n" data-count="handled">0</span></button>
-          <button type="button" class="filter" role="radio" data-filter="replied" aria-checked="false">회신완료 <span class="n" data-count="replied">0</span></button>
-          <button type="button" class="filter" role="radio" data-filter="held" aria-checked="false">보류 <span class="n" data-count="held">0</span></button>
-          <button type="button" class="filter" role="radio" data-filter="deleted" aria-checked="false">삭제된 목록 <span class="n" data-count="deleted">0</span></button>
+          <button type="button" class="filter" role="radio" data-filter="all" aria-checked="true" title="전체" aria-label="전체"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 6.4 8 2.8l5.4 3.6v6.1a1 1 0 0 1-1 1H3.6a1 1 0 0 1-1-1Z"/><path d="M2.6 6.4 8 9.8l5.4-3.4"/></svg><span class="n" data-count="all">0</span></button>
+          <button type="button" class="filter" role="radio" data-filter="pending" aria-checked="false" title="미처리" aria-label="미처리"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.2"/></svg><span class="n" data-count="pending">0</span></button>
+          <button type="button" class="filter" role="radio" data-filter="handled" aria-checked="false" title="처리완료" aria-label="처리완료"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.4 8.4 6.4 11.4 12.6 4.6"/></svg><span class="n" data-count="handled">0</span></button>
+          <button type="button" class="filter" role="radio" data-filter="replied" aria-checked="false" title="회신완료" aria-label="회신완료"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.4 4.4 2.8 8l3.6 3.6"/><path d="M3.2 8H10a2.8 2.8 0 0 1 2.8 2.8V13"/></svg><span class="n" data-count="replied">0</span></button>
+          <button type="button" class="filter" role="radio" data-filter="held" aria-checked="false" title="보류" aria-label="보류"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4.2v7.6M10 4.2v7.6"/></svg><span class="n" data-count="held">0</span></button>
+          <button type="button" class="filter" role="radio" data-filter="deleted" aria-checked="false" title="삭제된 목록" aria-label="삭제된 목록"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.4 5h9.2M6.2 5V3.4h3.6V5M5.1 5l.5 7.1a1 1 0 0 0 1 .9h2.8a1 1 0 0 0 1-.9L10.9 5"/></svg><span class="n" data-count="deleted">0</span></button>
         </div>
         <div id="list" class="mail-list" role="listbox" aria-label="올린 메일"></div>
       </section>
@@ -60,7 +60,7 @@
   <script src="/js/when.js?v=9"></script>
   <script src="/js/eml.js?v=9"></script>
   <script src="/js/paste.js?v=9"></script>
-  <script src="/js/app.js?v=15"></script>
+  <script src="/js/app.js?v=16"></script>
   <script>if (window.GwMailBoot) window.GwMailBoot();</script>
 </body>
 </html>

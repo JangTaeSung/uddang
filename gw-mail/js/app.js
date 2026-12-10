@@ -117,9 +117,8 @@ window.GwMailBoot = function () {
       render();
       return;
     }
-    var sortButton = target.closest("[data-sort]");
-    if (sortButton) {
-      sortOrder = sortButton.getAttribute("data-sort") === "oldest" ? "oldest" : "newest";
+    if (target.closest("#sort-toggle")) {
+      sortOrder = sortOrder === "oldest" ? "newest" : "oldest";
       render();
       return;
     }
@@ -861,21 +860,41 @@ window.GwMailBoot = function () {
     renderStatus();
   }
 
+  var filterNames = {
+    all: "전체",
+    pending: "미처리",
+    handled: "처리완료",
+    replied: "회신완료",
+    held: "보류",
+    deleted: "삭제된 목록",
+  };
+
   function renderFilters() {
     filterButtons.forEach(function (button) {
       var id = button.getAttribute("data-filter");
       var on = id === filter;
-      button.setAttribute("aria-checked", on ? "true" : "false");
       var count = button.querySelector("[data-count]");
-      if (count) count.textContent = String(countFor(id));
+      var total = String(countFor(id));
+      var name = filterNames[id] || "보기";
+      button.setAttribute("aria-checked", on ? "true" : "false");
+      button.title = name + " " + total;
+      button.setAttribute("aria-label", name + " " + total);
+      if (count) count.textContent = total;
     });
   }
 
   function renderSort() {
-    Array.prototype.forEach.call(document.querySelectorAll("[data-sort]"), function (button) {
-      var on = button.getAttribute("data-sort") === sortOrder;
-      button.setAttribute("aria-checked", on ? "true" : "false");
-    });
+    var button = document.querySelector("#sort-toggle");
+    if (!button) return;
+    var newest = sortOrder !== "oldest";
+    var label = newest ? "최신순" : "오래된순";
+    var next = newest ? "오래된순" : "최신순";
+    button.title = label;
+    button.setAttribute("aria-label", label + ". 누르면 " + next + "으로 바뀝니다.");
+    var down = button.querySelector(".icon-newest");
+    var up = button.querySelector(".icon-oldest");
+    if (down) down.hidden = !newest;
+    if (up) up.hidden = newest;
   }
 
   function renderStatus() {
