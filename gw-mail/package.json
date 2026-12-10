@@ -1,0 +1,18 @@
+{
+  "name": "gw-mail",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/migrate.mjs",
+    "test:mails": "NODE_ENV=production tsx scripts/test-mails.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.3.14",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.3",
+    "@types/pg": "^8.15.6",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}
